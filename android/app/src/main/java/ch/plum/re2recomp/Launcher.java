@@ -111,12 +111,22 @@ public class Launcher extends Activity {
     /** Locates installed game data across internal storage, removable SD card, and OBB dirs. */
     static File gameDir(Activity a) {
         for (File d : allImportDirs(a)) {
-            if (GameImporter.installed(d)) return d;
+            if (GameImporter.installed(new File(d, "re2"))) return new File(d, "re2");
+            if (GameImporter.installed(d)) return d;                 // installs from before the library
         }
         for (File o : allObbDirs(a)) {
             if (GameImporter.installed(o)) return o;
         }
-        return bestImportDir(a);
+        return re2Dest(a);
+    }
+
+    /** game/re2, except where an earlier (partial) import already lies directly in game/. */
+    static File re2Dest(Activity a) {
+        File base = bestImportDir(a);
+        if (new File(base, "re2.exe").exists() || new File(base, "re_chunk_000.pak").exists()) return base;
+        File d = new File(base, "re2");
+        d.mkdirs();
+        return d;
     }
 
     /** Accessible save directory in Android/media/<pkg>/saves with .nomedia (falls back to userDir/steam_saves). */
@@ -566,6 +576,8 @@ public class Launcher extends Activity {
             });
             updateJitCacheButton();
         }
+        settingRow(tools, () -> startActivity(new Intent(this, LibraryActivity.class)))
+                .setText("Perpustakaan game (RE2 / RE3)");
         TextView modsBtn = settingRow(tools, () -> startActivity(new Intent(this, ModsActivity.class)));
         modsBtn.setText(R.string.btn_mods);
         copyLogBtn = settingRow(tools, this::copyRuntimeLog);
@@ -659,7 +671,7 @@ public class Launcher extends Activity {
 
     private void unpack(File pack, Runnable afterwards) {
         setBusy(true);
-        File dest = bestImportDir(this);
+        File dest = re2Dest(this);
         importer = new GameImporter(this, dest, (file, done, total, bps) -> ui.post(() -> {
             bar.setProgress(total > 0 ? (int) (done * 1000 / total) : 0);
             String rate = bps > 0 ? String.format(Locale.ROOT, " (%.0f MB/s)", bps / 1e6) : "";
@@ -867,7 +879,7 @@ public class Launcher extends Activity {
         if (req != PICK_FOLDER || res != RESULT_OK || data == null || data.getData() == null) return;
         Uri tree = data.getData();
         setBusy(true);
-        File dest = bestImportDir(this);
+        File dest = re2Dest(this);
         importer = new GameImporter(this, dest, (file, done, total, bps) -> ui.post(() -> {
             bar.setProgress(total > 0 ? (int) (done * 1000 / total) : 0);
             String rate = bps > 0 ? String.format(Locale.ROOT, " (%.0f MB/s)", bps / 1e6) : "";

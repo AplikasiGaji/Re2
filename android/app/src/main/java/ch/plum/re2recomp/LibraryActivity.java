@@ -39,6 +39,13 @@ public class LibraryActivity extends Activity {
         scroll.addView(list);
         setContentView(scroll);
         status = text("", 14);
+        if (b != null) importing = b.getString("importing");
+        GameSlots.arrange(this);
+    }
+
+    @Override protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putString("importing", importing);      // survives a restart while the folder picker is open
     }
 
     @Override protected void onResume() {
@@ -140,11 +147,14 @@ public class LibraryActivity extends Activity {
         File dest = folder(importing);
         busy = true;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        status.setText("Mengimpor... jangan tutup aplikasi");
+        AlertDialog wait = new AlertDialog.Builder(this).setTitle("Mengimpor")
+                .setMessage("Menyalin file game, jangan tutup aplikasi...").setCancelable(false).show();
         new Thread(() -> {
             String msg;
             try {
-                msg = "Selesai: " + copy(tree, DocumentsContract.getTreeDocumentId(tree), dest) + " file";
+                String root = DocumentsContract.getTreeDocumentId(tree);
+                if (dest.getName().equals("re3")) root = findExe(tree, root, "re3.exe");
+                msg = "Selesai: " + copy(tree, root, dest) + " file disalin ke " + dest;
             } catch (Exception e) {
                 msg = "Impor gagal: " + e.getMessage();
             }
@@ -153,9 +163,30 @@ public class LibraryActivity extends Activity {
                 busy = false;
                 getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 status.setText(m);
+                wait.dismiss();
+                new AlertDialog.Builder(this).setTitle("Impor game").setMessage(m)
+                        .setPositiveButton(android.R.string.ok, null).show();
                 show();
             });
         }, "library-import").start();
+    }
+
+    /** The chosen folder, or one directly inside it, that holds the game's exe. */
+    private String findExe(Uri tree, String docId, String exe) throws IOException {
+        java.util.List<String> dirs = new java.util.ArrayList<>();
+        String[] cols = { Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE };
+        for (String dir : new String[] { docId, null }) {
+            for (String d : dir != null ? java.util.Collections.singletonList(dir) : new java.util.ArrayList<>(dirs)) {
+                try (Cursor c = getContentResolver().query(
+                        DocumentsContract.buildChildDocumentsUriUsingTree(tree, d), cols, null, null, null)) {
+                    while (c != null && c.moveToNext()) {
+                        if (c.getString(1).equalsIgnoreCase(exe)) return d;
+                        if (dir != null && Document.MIME_TYPE_DIR.equals(c.getString(2))) dirs.add(c.getString(0));
+                    }
+                }
+            }
+        }
+        throw new IOException(exe + " tidak ditemukan. Pilih folder game yang berisi " + exe);
     }
 
     private int copy(Uri tree, String docId, File dest) throws IOException {

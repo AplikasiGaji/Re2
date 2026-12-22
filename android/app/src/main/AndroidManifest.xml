@@ -17,7 +17,7 @@
         android:theme="@style/OrionTheme">
         <profileable android:shell="true" />
         <activity
-            android:name=".Launcher"
+            android:name=".LibraryActivity"
             android:exported="true"
             android:screenOrientation="sensorLandscape">
             <intent-filter>
@@ -25,6 +25,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".Launcher"
+            android:exported="true"
+            android:screenOrientation="sensorLandscape" />
         <activity
             android:name=".ModsActivity"
             android:exported="false"
