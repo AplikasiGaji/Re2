@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Mods install like Fluffy Mod Manager: PAK entry invalidation for loose files, PAK mods as numbered patches, full restore.
+- Archives with several variants list each one; ray-tracing (`natives/STM`) mods are rejected.
+- DLC is reported installed only when its files are present; the import checks copied files and lists DLC.
+- Mod files are found in the overlay regardless of letter case.
+
 ## Unreleased (Orion Emu look)
 - **Orion-style UI (`Orion.java`, `GlassPainter.java`, `Launcher.java`, `ModsActivity.java`, `styles.xml`, `AndroidManifest.xml`, `strings_orion.xml` EN/DE):** black night with stars, amber accent, Inter type and glass cards; launcher is a two-column landscape screen; all screens are landscape (`sensorLandscape`) with the display cutout used.
 - **Performance HUD (`hud/*.kt`, ported from Orion):** styles Off / FPS / Bar / Panel, six corners, glass backing, size 0.6x to 2x, and items frame rate, frame graph, 1 % low, frame time, API, GPU load/clock, CPU load/clock, RAM, temperature, power, battery, heat warning, resolution, GPU name, time. Frames come from a Present timestamp ring in `gfx/hp_d3d11.cpp` (`nativePresentStamps`).
