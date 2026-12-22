@@ -46,6 +46,7 @@ if [ "$MODE" = "lazy" ]; then
     -e RE2_KEYSTORE_PASSWORD="${RE2_KEYSTORE_PASSWORD:-}" \
     -e RE2_KEY_ALIAS="${RE2_KEY_ALIAS:-}" \
     -e RE2_KEY_PASSWORD="${RE2_KEY_PASSWORD:-}" \
+    -e RE2_VERSION_CODE="${RE2_VERSION_CODE:-25}" \
     "$IMAGE" sh tools/build.sh --lazy
 fi
 

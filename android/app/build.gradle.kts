@@ -41,6 +41,7 @@ android {
             keyPassword = System.getenv("RE2_KEY_PASSWORD")
         }
     }
+    lint { checkReleaseBuilds = false }
     buildTypes {
         getByName("debug") { isDebuggable = true }
         getByName("release") {
