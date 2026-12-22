@@ -26,6 +26,16 @@ public class ModCoreTest {
         eq(ModCore.isUnsupported("dinput8.dll"), true);
         eq(ModCore.isUnsupported("reframework/autorun/x.lua"), true);
 
+        // RE3: DX11 mods live in natives/stm; ray-tracing files are told apart by version
+        eq(ModCore.isPayloadPath("natives/stm/a.tex.190820018", true), true);
+        eq(ModCore.isPayloadPath("natives/stm/a.mesh.1902042334", true), true);
+        eq(ModCore.isPayloadPath("natives/stm/a.tex.34", true), false);
+        eq(ModCore.isPayloadPath("natives/x64/a.tex.10", true), false);
+        eq(ModCore.isRayTracingPath("m/natives/stm/a.tex.190820018", true), false);
+        eq(ModCore.isRayTracingPath("m/natives/stm/a.mesh.2109108288", true), true);
+        eq(ModCore.roots(Arrays.asList("m/natives/stm/a.tex.190820018"), true), Arrays.asList("m"));
+        eq(ModCore.roots(Arrays.asList("natives/stm/a.tex.34"), true).isEmpty(), true);
+
         // roots: every variant is its own mod
         eq(ModCore.roots(Arrays.asList("modinfo.ini", "natives/x64/a", "readme.txt")), Arrays.asList(""));
         eq(ModCore.roots(Arrays.asList("b opt/natives/x64/x", "a opt/natives/x64/x")), Arrays.asList("a opt", "b opt"));

@@ -30,7 +30,7 @@ import java.util.zip.ZipInputStream;
 /**
  * Mod manager that installs the way Fluffy Mod Manager does. Mods live in {@code <user>/mods/<id>/files/}.
  *
- * Loose {@code natives/x64/...} files go into {@code <user>/game_overlay/}, and the matching entries of the game's
+ * Loose {@code natives/x64/...} (RE3: {@code natives/stm/...}) files go into {@code <user>/game_overlay/}, and the matching entries of the game's
  * PAKs are invalidated (see {@link PakFile}) so the engine reads the loose file. PAK mods are copied into the game
  * folder as the next free {@code re_chunk_000.pak.patch_NNN.pak}. Both are journaled and undone before every apply,
  * so disabling or deleting all mods gives back the imported files byte for byte.
@@ -231,11 +231,12 @@ final class ModManager {
         private final long[] bytes;
         private int unsupported;
         private ModCore.Meta topMeta;
+        private final boolean re3 = GameContent.childCI(gameDir, "re3.exe") != null;
 
         Staging(List<String> names) throws IOException {
-            roots = ModCore.roots(names);
+            roots = ModCore.roots(names, re3);
             if (roots.isEmpty()) {
-                for (String n : names) if (ModCore.isRayTracingPath(n)) throw new ModError(R.string.mods_err_rt_only);
+                for (String n : names) if (ModCore.isRayTracingPath(n, re3)) throw new ModError(R.string.mods_err_rt_only);
                 throw new ModError(R.string.mods_err_no_payload);
             }
             for (String n : names) if (ModCore.isUnsupported(n)) unsupported++;
@@ -256,7 +257,7 @@ final class ModManager {
             if (path.equals("modinfo.ini")) return true;
             for (String r : roots) {
                 String rel = ModCore.stripRoot(path, r);
-                if (rel != null && (rel.equals("modinfo.ini") || ModCore.isPayloadPath(rel))) return true;
+                if (rel != null && (rel.equals("modinfo.ini") || ModCore.isPayloadPath(rel, re3))) return true;
             }
             return false;
         }
@@ -273,7 +274,7 @@ final class ModManager {
                     return;
                 }
                 if (rel.equals("modinfo.ini")) { meta[i] = ModCore.parseModInfo(readLimited(in)); return; }
-                if (!ModCore.isPayloadPath(rel) || ModCore.isUnsupported(rel)) continue;
+                if (!ModCore.isPayloadPath(rel, re3) || ModCore.isUnsupported(rel)) continue;
                 if (dirs[i] == null) dirs[i] = newModDir();
                 File files = new File(dirs[i], "files");
                 bytes[i] += writeEntry(in, files, rel);

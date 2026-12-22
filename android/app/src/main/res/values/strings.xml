@@ -116,12 +116,12 @@
     <string name="mods_delete_confirm">Delete mod \"%1$s\"?</string>
     <string name="mods_err_unreadable">The selected file or folder could not be read.</string>
     <string name="mods_err_not_zip">This is not a readable ZIP archive. Extract .rar / .7z files first and import the folder instead.</string>
-    <string name="mods_err_no_payload">No usable mod files found (expected a natives/x64 folder or a .pak file).</string>
+    <string name="mods_err_no_payload">No usable mod files found (expected a natives/x64 folder for RE2, natives/stm for RE3, or a .pak file).</string>
     <string name="imp_done_dlc">DLC found (%1$d): %2$s</string>
     <string name="imp_no_dlc">No DLC files found. DLC shows up in the game only when its files are in the folder you import.</string>
     <string name="imp_incomplete">Import incomplete: %1$d file(s) are missing or damaged, e.g. %2$s. Import again.</string>
     <string name="imp_mods_failed">Mods could not be re-applied: %1$s</string>
-    <string name="mods_err_rt_only">This mod is for the ray-tracing version (natives/STM). Download the DX11 / non-RT version of the mod.</string>
+    <string name="mods_err_rt_only">This mod is for the ray-tracing version. Download the DX11 / non-RT version of the mod.</string>
     <string name="mods_err_bad_pak">%1$s is not a valid RE Engine PAK file.</string>
     <string name="mods_paks">%1$d PAK mod(s) installed as game patches.</string>
     <string name="mods_invalidated">%1$d original PAK entries switched off.</string>

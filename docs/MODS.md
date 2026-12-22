@@ -20,11 +20,12 @@ no PC, no manual file copying into the game folder.
 
 | Content | Supported |
 |---|---|
-| Loose files under `natives/x64/...` (DX11 / non-RT) | yes |
+| Loose files under `natives/x64/...` (RE2 DX11 / non-RT) | yes |
+| Loose files under `natives/stm/...` (RE3 DX11 / non-RT) | yes |
 | `.pak` mods | yes |
 | `.zip`, extracted folders | yes |
 | `.rar` / `.7z` | no: extract first, then *Import Mod Folder* |
-| `natives/STM/...` (ray-tracing version) | no: rejected, the file formats differ |
+| Ray-tracing files (RE2: `natives/STM/...`; RE3: e.g. `.tex.34`) | no: rejected, the file formats differ |
 | DLL / REFramework / Lua plug-ins | no: skipped |
 
 A warning appears when nothing in an enabled mod matches the game's files (usually a mod for another version).

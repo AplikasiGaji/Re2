@@ -10,8 +10,8 @@ import java.util.Map;
  * Android-free logic of the mod manager: archive layout detection (Fluffy-style RE Engine mods),
  * path sanitising and load-order resolution. Kept dependency-free so it can be unit tested with plain javac.
  *
- * A usable payload for this DX11 build is
- *   - loose files under {@code natives/x64/...}, or
+ * A usable payload for the DX11 build is
+ *   - loose files under {@code natives/x64/...} (RE2) or {@code natives/stm/...} (RE3), or
  *   - PAK mods (any file name; they are installed as the next free game patch).
  * Everything else (readme, screenshots, modinfo.ini) is metadata and is not installed.
  */
@@ -39,15 +39,27 @@ final class ModCore {
         return out.length() == 0 ? null : out.toString();
     }
 
+    /** File versions that only the ray-tracing build uses. RE3 keeps natives/stm in both builds. */
+    private static final java.util.regex.Pattern RT_FILE =
+            java.util.regex.Pattern.compile("\\.(tex\\.34|mesh\\.2109108288|mdf2\\.21)(\\.|$)");
+
+    /** The loose-file tree of the DX11 build: RE2 uses natives/x64, RE3 already used natives/stm. */
+    static String natives(boolean re3) { return re3 ? "natives/stm/" : "natives/x64/"; }
+
+    static boolean isPayloadPath(String rel) { return isPayloadPath(rel, false); }
+
     /** Payload, relative to a mod root: DX11 (non-RT) loose files, or a PAK lying directly in the root. */
-    static boolean isPayloadPath(String rel) {
-        if (rel.startsWith("natives/x64/")) return true;
+    static boolean isPayloadPath(String rel, boolean re3) {
+        if (rel.startsWith(natives(re3))) return !re3 || !RT_FILE.matcher(rel).find();
         return rel.indexOf('/') < 0 && rel.endsWith(".pak");
     }
 
-    /** natives/stm is the ray-tracing build: other file formats, which the DX11 build cannot read. */
-    static boolean isRayTracingPath(String rel) {
-        return rel.startsWith("natives/stm/") || rel.contains("/natives/stm/");
+    static boolean isRayTracingPath(String rel) { return isRayTracingPath(rel, false); }
+
+    /** A loose file of the ray-tracing build: other file formats, which the DX11 build cannot read. */
+    static boolean isRayTracingPath(String rel, boolean re3) {
+        boolean stm = rel.startsWith("natives/stm/") || rel.contains("/natives/stm/");
+        return stm && (!re3 || RT_FILE.matcher(rel).find());
     }
 
     /** DLL / REFramework / Lua plug-ins need a real Windows loader and cannot run here. */
@@ -58,15 +70,18 @@ final class ModCore {
 
     /**
      * Every folder of the archive that is a mod of its own, as Fluffy lists each variant separately: the folder
-     * above a natives/x64 tree, or one that holds a PAK.
+     * above the game's natives tree, or one that holds a PAK.
      * @param cleaned already cleaned (lower-case) file paths
      * @return the roots, sorted; empty when the archive holds no usable payload
      */
-    static List<String> roots(List<String> cleaned) {
+    static List<String> roots(List<String> cleaned) { return roots(cleaned, false); }
+
+    static List<String> roots(List<String> cleaned, boolean re3) {
         java.util.TreeSet<String> out = new java.util.TreeSet<>();
         for (String f : cleaned) {
             if (isUnsupported(f)) continue;
-            int at = ("/" + f).indexOf("/natives/x64/");
+            int at = ("/" + f).indexOf("/" + natives(re3));
+            if (at >= 0 && re3 && RT_FILE.matcher(f).find()) continue;
             if (at >= 0) out.add(at == 0 ? "" : f.substring(0, at - 1));
             else if (f.endsWith(".pak") && ("/" + f).indexOf("/natives/") < 0)
                 out.add(f.substring(0, Math.max(0, f.lastIndexOf('/'))));

@@ -116,12 +116,12 @@
     <string name="mods_delete_confirm">Mod \"%1$s\" löschen?</string>
     <string name="mods_err_unreadable">Die gewählte Datei oder der Ordner konnte nicht gelesen werden.</string>
     <string name="mods_err_not_zip">Kein lesbares ZIP-Archiv. .rar / .7z zuerst entpacken und stattdessen den Ordner importieren.</string>
-    <string name="mods_err_no_payload">Keine nutzbaren Mod-Dateien gefunden (erwartet wird ein Ordner natives/x64 oder eine .pak-Datei).</string>
+    <string name="mods_err_no_payload">Keine nutzbaren Mod-Dateien gefunden (erwartet wird ein Ordner natives/x64 (RE2), natives/stm (RE3) oder eine .pak-Datei).</string>
     <string name="imp_done_dlc">DLC gefunden (%1$d): %2$s</string>
     <string name="imp_no_dlc">Keine DLC-Dateien gefunden. DLC erscheint im Spiel nur, wenn seine Dateien im importierten Ordner liegen.</string>
     <string name="imp_incomplete">Import unvollständig: %1$d Datei(en) fehlen oder sind beschädigt, z. B. %2$s. Bitte erneut importieren.</string>
     <string name="imp_mods_failed">Mods konnten nicht erneut angewendet werden: %1$s</string>
-    <string name="mods_err_rt_only">Dieser Mod ist für die Raytracing-Version (natives/STM). Lade die DX11-Version (ohne RT) des Mods herunter.</string>
+    <string name="mods_err_rt_only">Dieser Mod ist für die Raytracing-Version. Lade die DX11-Version (ohne RT) des Mods herunter.</string>
     <string name="mods_err_bad_pak">%1$s ist keine gültige RE-Engine-PAK-Datei.</string>
     <string name="mods_paks">%1$d PAK-Mod(s) als Spiel-Patch installiert.</string>
     <string name="mods_invalidated">%1$d originale PAK-Einträge abgeschaltet.</string>
