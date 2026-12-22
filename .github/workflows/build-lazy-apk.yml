@@ -51,6 +51,11 @@ jobs:
             echo "RE2_KEY_PASSWORD=$KEYSTORE_PASSWORD"
           } >> "$GITHUB_ENV"
 
+      - name: Remove the old RE3 launcher if still in the repo
+        run: |
+          rm -rf android/app/src/main/java/app/re3 android/app/src/main/assets/bundled_saves re3/overlay/android
+          rm -f android/app/src/main/res/values*/re3_strings.xml android/app/src/main/java/ch/plum/re2recomp/{LibraryActivity,Re3Import}.java
+
       - name: Build clean-room Lazy JIT APK
         run: |
           export RE2_VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))
