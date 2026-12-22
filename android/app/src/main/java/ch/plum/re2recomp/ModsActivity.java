@@ -54,8 +54,9 @@ public class ModsActivity extends Activity {
         importZip = tool(bar, "Install ZIP", this::pickZip);
         importDir = tool(bar, "Install folder", this::pickDir);
         tool(bar, "Enable all", () -> run(() -> mods.setAll(true)));
-        tool(bar, "Uninstall all", () -> run(() -> mods.setAll(false)));
-        tool(bar, "Refresh", this::refreshAsync);
+        tool(bar, "Uninstall all mods", () -> run(() -> mods.setAll(false)));
+        tool(bar, "Refresh mod list", this::refreshAsync);
+        tool(bar, "Kategori / Semua", () -> { byCategory = !byCategory; render(shownMods, shownConflicts); });
         tool(bar, getString(R.string.mods_btn_back), this::finish);
         col.addView(bar);
         android.widget.EditText search = new android.widget.EditText(this);
@@ -71,10 +72,10 @@ public class ModsActivity extends Activity {
         col.addView(search);
         LinearLayout panes = new LinearLayout(this);
         listBox = pane(panes, 1f);
-        detail = pane(panes, 1f);
+        detail = pane(panes, 1.4f);
         col.addView(panes, new LinearLayout.LayoutParams(-1, 0, 1f));
         android.widget.FrameLayout root = new android.widget.FrameLayout(this);
-        root.addView(Orion.backdrop(this), new android.widget.FrameLayout.LayoutParams(-1, -1));
+        root.setBackgroundColor(0xFF262626);
         root.addView(col, new android.widget.FrameLayout.LayoutParams(-1, -1));
         root.addView(new SnowView(this), new android.widget.FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
@@ -83,6 +84,8 @@ public class ModsActivity extends Activity {
 
     private LinearLayout detail;
     private String query = "", selected;
+    private boolean byCategory = true;
+    private final java.util.Set<String> closed = new java.util.HashSet<>();
     private List<ModManager.Mod> shownMods = new ArrayList<>();
     private List<ModManager.Conflict> shownConflicts = new ArrayList<>();
 
@@ -131,9 +134,28 @@ public class ModsActivity extends Activity {
         ModManager.Mod sel = all.get(0);
         for (ModManager.Mod m : all) if (m.id.equals(selected)) sel = m;
         selected = sel.id;
-        for (int i = 0; i < all.size(); i++) {
-            ModManager.Mod m = all.get(i);
+        java.util.Map<String, List<ModManager.Mod>> groups = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        for (ModManager.Mod m : all) {
             if (!(m.name + " " + m.category).toLowerCase().contains(query)) continue;
+            String key = !byCategory ? "" : m.category.isEmpty() ? "Lainnya" : m.category;
+            groups.computeIfAbsent(key, k -> new ArrayList<>()).add(m);
+        }
+        for (java.util.Map.Entry<String, List<ModManager.Mod>> g : groups.entrySet()) {
+          String key = g.getKey();
+          boolean open = !closed.contains(key) || !query.isEmpty();
+          if (byCategory) {
+              TextView head = Orion.text(this, (open ? "\u25BC  " : "\u25B6  ") + key + "  (" + g.getValue().size() + ")", 14, Orion.INK, true);
+              head.setPadding(dp(10), dp(10), dp(10), dp(10));
+              head.setBackgroundColor(0xFF3A3A3A);
+              head.setOnClickListener(v -> {
+                  if (!closed.remove(key)) closed.add(key);
+                  render(shownMods, shownConflicts);
+              });
+              listBox.addView(head);
+          }
+          if (!open) continue;
+          for (ModManager.Mod m : g.getValue()) {
+            int i = all.indexOf(m);
             boolean clash = false;
             for (ModManager.Conflict c : conflicts) clash |= c.active && (c.loserId.equals(m.id) || c.winnerId.equals(m.id));
             CheckBox on = new CheckBox(this);
@@ -151,6 +173,7 @@ public class ModsActivity extends Activity {
             line.addView(on);
             line.addView(name, new LinearLayout.LayoutParams(0, -2, 1f));
             listBox.addView(line);
+          }
         }
         preview(sel, all, conflicts);
     }
