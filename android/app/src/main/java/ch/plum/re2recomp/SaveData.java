@@ -70,6 +70,10 @@ final class SaveData {
     }
 
     static void importFrom(Activity a, Intent data, Consumer<String> done) {
+        importFrom(a, data, "re2", done);
+    }
+
+    static void importFrom(Activity a, Intent data, String game, Consumer<String> done) {
         List<Uri> uris = new ArrayList<>();
         if (data.getClipData() != null) {
             for (int i = 0; i < data.getClipData().getItemCount(); i++) uris.add(data.getClipData().getItemAt(i).getUri());
@@ -80,26 +84,26 @@ final class SaveData {
         android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(a).setTitle("Import save")
                 .setMessage("Langsung: tanpa Steam ID (coba ini dulu).\nPakai Steam ID: isi nomor folder userdata atau SteamID64 akun pembuat save.")
                 .setView(id).setNegativeButton(android.R.string.cancel, null)
-                .setNeutralButton("Langsung", (d, w) -> run(a, uris, 0, done))
+                .setNeutralButton("Langsung", (d, w) -> run(a, uris, game, 0, done))
                 .setPositiveButton("Pakai Steam ID", null).show();
         // set after show() so a wrong ID keeps the dialog open
         dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
             long account = accountId(id.getText().toString());
             if (account == 0) { id.setError("Steam ID tidak valid"); return; }
             dialog.dismiss();
-            run(a, uris, account, done);
+            run(a, uris, game, account, done);
         });
     }
 
-    private static void run(Activity a, List<Uri> uris, long account, Consumer<String> done) {
+    private static void run(Activity a, List<Uri> uris, String game, long account, Consumer<String> done) {
         new Thread(() -> {
             String msg;
             try {
                 // read and check everything before touching the existing saves
                 Map<String, byte[]> found = new LinkedHashMap<>();
                 for (Uri u : uris) read(a, u, found);
-                if (found.isEmpty()) throw new IOException("tidak ada file save RE2 yang valid");
-                File d = dir(a);
+                if (found.isEmpty()) throw new IOException("tidak ada file save " + game.toUpperCase(Locale.ROOT) + " yang valid");
+                File d = GameSlots.saves(a, game);
                 for (Map.Entry<String, byte[]> e : found.entrySet()) {
                     File dst = new File(d, e.getKey());
                     if (dst.exists()) backup(d, dst);
@@ -108,7 +112,7 @@ final class SaveData {
                     if (!part.renameTo(dst)) throw new IOException("gagal menulis " + e.getKey());
                 }
                 // steam_id.txt is read by runtime/src/steam.c; without it the app's default account is used
-                File user = Launcher.userDir(a), idFile = new File(user, "steam_id.txt");
+                File user = GameSlots.user(a, game), idFile = new File(user, "steam_id.txt");
                 if (idFile.exists()) backup(d, idFile);
                 if (account > 0) {
                     user.mkdirs();
