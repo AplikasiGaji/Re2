@@ -9,11 +9,6 @@ on:
         type: boolean
         required: false
         default: false
-      release_tag:
-        description: 'Release tag name when publish_release=true (e.g. v0.1.0-lazy)'
-        type: string
-        required: false
-        default: 'v0.1.0-lazy'
 
 permissions:
   contents: write
@@ -34,8 +29,26 @@ jobs:
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost
           df -h
 
+      - name: Restore signing key (same key every build, so updates install)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::warning::Signing secrets missing: temporary key, no release will be published"
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          {
+            echo "RE2_KEYSTORE=$RUNNER_TEMP/release.keystore"
+            echo "RE2_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "RE2_KEY_ALIAS=re2recomp"
+            echo "RE2_KEY_PASSWORD=$KEYSTORE_PASSWORD"
+          } >> "$GITHUB_ENV"
+
       - name: Build clean-room Lazy JIT APK
         run: |
+          export RE2_VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))
           chmod +x build.sh tools/build.sh tools/build_android_so.sh tools/fetch_deps.sh
           ./build.sh --lazy
           ls -lh out/*.apk out/SHA256SUMS.txt
@@ -54,18 +67,12 @@ jobs:
         if: github.event.inputs.publish_release == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ github.event.inputs.release_tag || 'v0.1.0-lazy' }}
         run: |
-          # tags cannot contain spaces: "v0.1.0-lazy update" becomes "v0.1.0-lazy-update"
-          TAG=$(printf '%s' "$RELEASE_TAG" | tr -cs 'A-Za-z0-9._-' '-' | sed 's/^[-.]*//; s/[-.]*$//')
-          git check-ref-format "refs/tags/$TAG" || { echo "::error::Invalid release tag: $RELEASE_TAG"; exit 1; }
-          APK=$(ls out/ResidentEvil2-Android-Lazy-*.apk | head -n 1)
-          NOTES="Clean-room **Lazy JIT Edition** (zero copyrighted game files, no PC build required). Install on ARM64 Android, import your legally owned **PC Resident Evil 2 / Biohazard RE:2 (DirectX 11 non-RT branch)** folder or ZIP/ZIP64 pack (internal storage or removable SD card), and play — x86-64 code from \`re2.exe\` compiles on-device via Cranelift ARM64 JIT into a persistent cache."
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            echo "Release $TAG already exists — refusing to clobber canonically signed release APK with ephemeral CI key."
-            exit 0
-          else
-            gh release create "$TAG" "$APK" out/SHA256SUMS.txt \
-              --title "Resident Evil 2 Android — Lazy JIT ($TAG)" \
-              --notes "$NOTES"
+          if [ -z "$RE2_KEYSTORE" ]; then
+            echo "::error::Add the KEYSTORE_BASE64 and KEYSTORE_PASSWORD secrets before publishing"
+            exit 1
           fi
+          TAG="build-$((100 + GITHUB_RUN_NUMBER))"
+          gh release create "$TAG" out/ResidentEvil2-Android-Lazy-*.apk out/SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --latest --title "Resident Evil 2 Android ($TAG)" \
+            --notes "Lazy JIT APK, no game files included."
