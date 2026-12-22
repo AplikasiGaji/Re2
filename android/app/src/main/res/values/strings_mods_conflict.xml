@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mods_conflict_title">Mod conflict</string>
+    <string name="mods_conflict_loses">Conflict: \"%1$s\" overrides %2$d of this mod\'s files.</string>
+    <string name="mods_conflict_wins">Conflict: this mod overrides %2$d file(s) of \"%1$s\".</string>
+    <string name="mods_conflict_potential">Shares %2$d file(s) with \"%1$s\" — they conflict if both are enabled.</string>
+    <string name="mods_conflict_detail">\"%1$s\" overrides \"%2$s\" for %3$d shared file(s). The mod lower in the list wins.</string>
+    <string name="mods_conflict_import">\"%1$s\" and \"%2$s\" share %3$d file(s). The mod lower in the list wins.</string>
+    <string name="mods_conflict_more">… and %1$d more</string>
+    <string name="mods_conflicts_active">%1$d active mod conflict(s) — tap the warning on a mod for details.</string>
+    <string name="mods_conflict_advice">Move a mod with ▲ / ▼ to change which one wins, or untick one of them. Mods that edit the same files are often not meant to be combined.</string>
+</resources>
