@@ -19,6 +19,7 @@ final class ModCore {
     private ModCore() { }
 
     static final class Meta {
+        String category = "";
         String name = "", version = "", author = "", description = "";
     }
 
@@ -94,6 +95,7 @@ final class ModCore {
                 case "version": m.version = v; break;
                 case "author": m.author = v; break;
                 case "description": m.description = v; break;
+                case "category": m.category = v; break;
                 default: break;
             }
         }

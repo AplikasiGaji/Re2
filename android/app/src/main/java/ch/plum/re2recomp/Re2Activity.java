@@ -41,6 +41,7 @@ import java.io.InputStream;
  */
 public class Re2Activity extends SDLActivity {
     private PadView padView;
+    private SnowView snowView;
     private String touchMode = "auto";
     private SharedPreferences gamePrefs;
     private ColorGrade.Layer gradeLayer;
@@ -351,7 +352,11 @@ public class Re2Activity extends SDLActivity {
         mLayout.addView(b, bp);
 
         menu = new GameMenu(this, prefs);
+        snowView = new SnowView(this);
+        snowView.setVisibility(View.GONE);
         mLayout.addView(menu,
+                new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        mLayout.addView(snowView,
                 new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
     }
 
@@ -379,10 +384,10 @@ public class Re2Activity extends SDLActivity {
 
     void toggleMenu() {
         if (menu == null) return;
-        if (menu.isOpen()) menu.close(); else { menuButton.setVisibility(View.GONE); menu.open(GameMenu.Page.MAIN); }
+        if (menu.isOpen()) menu.close(); else { menuButton.setVisibility(View.GONE); menu.open(GameMenu.Page.MAIN); snowView.setVisibility(View.VISIBLE); }
     }
 
-    void menuClosed() { if (menuButton != null) menuButton.setVisibility(View.VISIBLE); }
+    void menuClosed() { if (snowView != null) snowView.setVisibility(View.GONE); if (menuButton != null) menuButton.setVisibility(View.VISIBLE); }
 
     void quitToLauncher() { finish(); }
 

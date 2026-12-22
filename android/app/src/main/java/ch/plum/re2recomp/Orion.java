@@ -104,7 +104,11 @@ final class Orion {
     static LinearLayout group(Context c, CharSequence title) {
         LinearLayout g = new LinearLayout(c);
         g.setOrientation(LinearLayout.VERTICAL);
-        g.setBackground(pill(CARD, HAIRLINE, 18, c));
+        GradientDrawable glass = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[]{0x2BFFFFFF, 0x12FFFFFF, 0x1AFFAD66});
+        glass.setCornerRadius(dp(c, 22));
+        glass.setStroke(Math.max(1, dp(c, 1)), 0x38FFFFFF);
+        g.setBackground(glass);
         g.setPadding(dp(c, 4), dp(c, 4), dp(c, 4), dp(c, 4));
         if (title != null) {
             TextView t = text(c, title.toString().toUpperCase(), 11, INK_FAINT, true);

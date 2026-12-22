@@ -38,7 +38,7 @@ import java.util.zip.ZipInputStream;
  */
 final class ModManager {
     static final class Mod {
-        String id, name = "", version = "", author = "", description = "";
+        String id, name = "", version = "", author = "", description = "", category = "";
         boolean enabled;
         int files, unsupported;
         long bytes;
@@ -107,6 +107,7 @@ final class ModManager {
                 m.version = o.optString("version");
                 m.author = o.optString("author");
                 m.description = o.optString("description");
+                m.category = o.optString("category");
                 m.enabled = o.optBoolean("enabled", false);
                 m.files = o.optInt("files");
                 m.bytes = o.optLong("bytes");
@@ -126,7 +127,7 @@ final class ModManager {
                 JSONObject o = new JSONObject();
                 o.put("id", m.id).put("name", m.name).put("version", m.version).put("author", m.author)
                         .put("description", m.description).put("enabled", m.enabled).put("files", m.files)
-                        .put("bytes", m.bytes).put("unsupported", m.unsupported);
+                        .put("bytes", m.bytes).put("category", m.category).put("unsupported", m.unsupported);
                 a.put(o);
             }
             writeAtomic(indexFile, a.toString());
@@ -244,7 +245,14 @@ final class ModManager {
             bytes = new long[roots.size()];
         }
 
+        final java.util.Map<String, byte[]> shots = new java.util.HashMap<>();
+
+        private boolean isImage(String rel) {
+            return rel != null && rel.indexOf('/') < 0 && rel.toLowerCase(java.util.Locale.ROOT).matches(".*\\.(png|jpe?g)");
+        }
+
         boolean wants(String path) {
+            for (String r : roots) if (isImage(ModCore.stripRoot(path, r))) return true;
             if (path.equals("modinfo.ini")) return true;
             for (String r : roots) {
                 String rel = ModCore.stripRoot(path, r);
@@ -257,6 +265,13 @@ final class ModManager {
             for (int i = 0; i < roots.size(); i++) {
                 String rel = ModCore.stripRoot(path, roots.get(i));
                 if (rel == null) continue;
+                if (isImage(rel)) {
+                    java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+                    byte[] buf = new byte[65536];
+                    for (int n; b.size() <= 8 << 20 && (n = in.read(buf)) > 0; ) b.write(buf, 0, n);
+                    if (b.size() <= 8 << 20) shots.put(roots.get(i), b.toByteArray());
+                    return;
+                }
                 if (rel.equals("modinfo.ini")) { meta[i] = ModCore.parseModInfo(readLimited(in)); return; }
                 if (!ModCore.isPayloadPath(rel) || ModCore.isUnsupported(rel)) continue;
                 if (dirs[i] == null) dirs[i] = newModDir();
@@ -284,6 +299,9 @@ final class ModManager {
                 m.version = info.version;
                 m.author = info.author;
                 m.description = info.description;
+                m.category = info.category;
+                byte[] img = shots.get(roots.get(i));
+                if (img != null) try (java.io.FileOutputStream o = new java.io.FileOutputStream(new File(dirs[i], "screenshot"))) { o.write(img); }
                 m.files = count[i];
                 m.bytes = bytes[i];
                 m.unsupported = r.mods.isEmpty() ? unsupported : 0;
@@ -355,6 +373,18 @@ final class ModManager {
             return apply();
         }
     }
+
+    /** Fluffy's "Enable all" and "Uninstall all". */
+    ApplyReport setAll(boolean on) throws IOException {
+        synchronized (LOCK) {
+            List<Mod> all = readIndex();
+            for (Mod m : all) m.enabled = on;
+            writeIndex(all);
+            return apply();
+        }
+    }
+
+    File screenshot(String id) { return new File(new File(root, id), "screenshot"); }
 
     ApplyReport delete(String id) throws IOException {
         synchronized (LOCK) {

@@ -148,6 +148,10 @@ final class GameMenu extends FrameLayout {
         g.addView(Orion.row(c, c.getString(R.string.o_hud), null, hudSummary(c), chevron(c), () -> open(Page.HUD)).view);
         g.addView(Orion.row(c, c.getString(R.string.o_power), null, null, chevron(c), () -> open(Page.POWER)).view);
         g.addView(Orion.row(c, c.getString(R.string.o_touch_controls), null, touchLabel(c, game.touchMode()), chevron(c), () -> open(Page.CONTROLS)).view);
+        g.addView(Orion.row(c, "Snowfall", null, SnowView.enabled(c) ? "On" : "Off", null, () -> {
+            SnowView.setEnabled(c, !SnowView.enabled(c));
+            open(Page.MAIN);
+        }).view);
         add(g, 2);
         add(Orion.button(c, c.getString(R.string.o_resume), true, this::close), 12);
         add(Orion.button(c, c.getString(R.string.o_quit), false, game::quitToLauncher), 8);

@@ -121,19 +121,7 @@ public class Launcher extends Activity {
 
     /** Accessible save directory in Android/media/<pkg>/saves with .nomedia (falls back to userDir/steam_saves). */
     @SuppressWarnings("deprecation")
-    static File saveDir(Activity a) {
-        File[] media = a.getExternalMediaDirs();
-        if (media != null && media.length > 0 && media[0] != null
-                && Environment.MEDIA_MOUNTED.equals(Environment.getExternalStorageState(media[0]))) {
-            File s = new File(media[0], "saves");
-            s.mkdirs();
-            try { new File(media[0], ".nomedia").createNewFile(); } catch (Exception ignored) { }
-            return s;
-        }
-        File fallback = new File(userDir(a), "steam_saves");
-        fallback.mkdirs();
-        return fallback;
-    }
+    static File saveDir(Activity a) { return SaveData.dir(a); }
 
     static File userDir(Activity a) { return new File(a.getExternalFilesDir(null), "user"); }
     static File jitCacheDir(Activity a) { return new File(userDir(a), "jit_cache"); }
@@ -605,7 +593,18 @@ public class Launcher extends Activity {
         android.widget.FrameLayout root = new android.widget.FrameLayout(this);
         root.addView(Orion.backdrop(this), new android.widget.FrameLayout.LayoutParams(-1, -1));
         root.addView(cols, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        SnowView snow = new SnowView(this);
+        root.addView(snow, new android.widget.FrameLayout.LayoutParams(-1, -1));
         root.setFitsSystemWindows(false);
+        tools.addView(Orion.row(this, "Import save data", "File .bin atau .zip, disimpan di Android/obb", null, null,
+                () -> SaveData.pick(this)).view);
+        Orion.Row[] sr = new Orion.Row[1];
+        sr[0] = Orion.row(this, "Snowfall", null, SnowView.enabled(this) ? "On" : "Off", null, () -> {
+            SnowView.setEnabled(this, !SnowView.enabled(this));
+            sr[0].set(SnowView.enabled(this) ? "On" : "Off");
+            snow.invalidate();
+        });
+        tools.addView(sr[0].view);
         setContentView(root);
         refresh();
         if (getIntent().getBooleanExtra("autostart", false) && GameImporter.installed(gameDir(this))) {
@@ -813,6 +812,10 @@ public class Launcher extends Activity {
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == SaveData.PICK) {
+            if (res == RESULT_OK && data != null) SaveData.importFrom(this, data, status::setText);
+            return;
+        }
         if (req == EXPORT_LOG && res == RESULT_OK && data != null && data.getData() != null) {
             Uri uri = data.getData();
             new Thread(() -> {

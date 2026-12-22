@@ -75,7 +75,10 @@ public class PadView extends View {
     }
 
     /** Touch controls on / off / auto, changed while playing from the game menu. */
+    private String mode = "auto";
+
     void applyMode(String touchMode) {
+        mode = touchMode;
         if ("on".equals(touchMode)) shown = true;
         else if ("off".equals(touchMode)) shown = false;
         else shown = !hasHardwareGamepad();
@@ -161,6 +164,7 @@ public class PadView extends View {
 
     PadView(Context c, String touchMode, float[] positions, boolean editing) {
         super(c);
+        mode = touchMode;
         layout = new ShoulderLayout(positions);
         this.editing = editing;
         if ("on".equals(touchMode)) shown = true;
@@ -267,10 +271,6 @@ public class PadView extends View {
     }
 
     @Override protected void onDraw(Canvas cv) {
-        fill.setColor(Color.argb(95, 0, 0, 0));
-        cv.drawRoundRect(toggle, 12, 12, fill);
-        cv.drawRoundRect(toggle, 12, 12, stroke);
-        cv.drawText(getContext().getString(shown ? R.string.pad_hide : R.string.pad_show), toggle.centerX(), toggle.centerY() + text.getTextSize() / 3, text);
         if (!shown) return;
         fill.setColor(Color.argb(58, 255, 255, 255));
         cv.drawCircle(stickCx, stickCy, stickR, fill);
@@ -311,7 +311,6 @@ public class PadView extends View {
     }
 
     private int hit(float x, float y) {
-        if (toggle.contains(x, y)) return -3;
         if (!shown) return -2;
         float dx = x - stickCx, dy = y - stickCy;
         if (dx * dx + dy * dy < stickR * stickR * 2.1f) return -1;
@@ -325,6 +324,13 @@ public class PadView extends View {
 
     @Override public boolean onTouchEvent(MotionEvent e) {
         if (editing) return editTouch(e);
+        // no on-screen toggle: in auto mode a touch brings the pad back after a game controller hid it
+        if (!shown) {
+            if (!"auto".equals(mode) || e.getActionMasked() != MotionEvent.ACTION_DOWN) return false;
+            shown = true;
+            invalidate();
+            return true;
+        }
         int a = e.getActionMasked(), idx = e.getActionIndex(), id = e.getPointerId(idx);
         switch (a) {
         case MotionEvent.ACTION_DOWN: case MotionEvent.ACTION_POINTER_DOWN: {
