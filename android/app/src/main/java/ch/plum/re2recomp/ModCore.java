@@ -5,32 +5,21 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.regex.Pattern;
 
 /**
  * Android-free logic of the mod manager: archive layout detection (Fluffy-style RE Engine mods),
  * path sanitising and load-order resolution. Kept dependency-free so it can be unit tested with plain javac.
  *
- * A usable RE Engine mod payload is either
- *   - loose files under {@code natives/...} (e.g. natives/stm/...), or
- *   - PAK patches next to the exe ({@code re_chunk_000.pak.patch_001.pak}).
+ * A usable payload for this DX11 build is
+ *   - loose files under {@code natives/x64/...}, or
+ *   - PAK mods (any file name; they are installed as the next free game patch).
  * Everything else (readme, screenshots, modinfo.ini) is metadata and is not installed.
  */
 final class ModCore {
     private ModCore() { }
 
-    static final Pattern PAK_PATCH = Pattern.compile("re_chunk_\\d{3}\\.pak(\\.patch_\\d{3}\\.pak)?");
-
     static final class Meta {
         String name = "", version = "", author = "", description = "";
-    }
-
-    static final class Layout {
-        /** Directory prefix to strip from entries (lower-case, no trailing slash, may be empty). */
-        final String root;
-        /** Non-null when several equally shallow candidate roots existed; the one chosen is {@link #root}. */
-        final List<String> alternatives;
-        Layout(String root, List<String> alternatives) { this.root = root; this.alternatives = alternatives; }
     }
 
     /** Sanitises an archive path: unix separators, lower-case (Windows semantics), no traversal. Returns null if unsafe/empty. */
@@ -49,9 +38,15 @@ final class ModCore {
         return out.length() == 0 ? null : out.toString();
     }
 
+    /** Payload, relative to a mod root: DX11 (non-RT) loose files, or a PAK lying directly in the root. */
     static boolean isPayloadPath(String rel) {
-        if (rel.startsWith("natives/") && !rel.endsWith("/")) return true;
-        return PAK_PATCH.matcher(rel).matches();
+        if (rel.startsWith("natives/x64/")) return true;
+        return rel.indexOf('/') < 0 && rel.endsWith(".pak");
+    }
+
+    /** natives/stm is the ray-tracing build: other file formats, which the DX11 build cannot read. */
+    static boolean isRayTracingPath(String rel) {
+        return rel.startsWith("natives/stm/") || rel.contains("/natives/stm/");
     }
 
     /** DLL / REFramework / Lua plug-ins need a real Windows loader and cannot run here. */
@@ -61,31 +56,21 @@ final class ModCore {
     }
 
     /**
-     * Finds the folder inside the archive that plays the role of the game folder.
+     * Every folder of the archive that is a mod of its own, as Fluffy lists each variant separately: the folder
+     * above a natives/x64 tree, or one that holds a PAK.
      * @param cleaned already cleaned (lower-case) file paths
-     * @return the layout, or null if the archive holds no recognisable mod payload
+     * @return the roots, sorted; empty when the archive holds no usable payload
      */
-    static Layout detectRoot(List<String> cleaned) {
-        int best = Integer.MAX_VALUE;
-        List<String> roots = new ArrayList<>();
+    static List<String> roots(List<String> cleaned) {
+        java.util.TreeSet<String> out = new java.util.TreeSet<>();
         for (String f : cleaned) {
-            String[] c = f.split("/");
-            int cut = -1;
-            for (int i = 0; i < c.length - 1; i++) {
-                if (c[i].equals("natives")) { cut = i; break; }
-            }
-            if (cut < 0 && PAK_PATCH.matcher(c[c.length - 1]).matches()) cut = c.length - 1;
-            if (cut < 0) continue;
-            if (cut > best) continue;
-            StringBuilder p = new StringBuilder();
-            for (int i = 0; i < cut; i++) { if (i > 0) p.append('/'); p.append(c[i]); }
-            if (cut < best) { best = cut; roots.clear(); }
-            if (!roots.contains(p.toString())) roots.add(p.toString());
+            if (isUnsupported(f)) continue;
+            int at = ("/" + f).indexOf("/natives/x64/");
+            if (at >= 0) out.add(at == 0 ? "" : f.substring(0, at - 1));
+            else if (f.endsWith(".pak") && ("/" + f).indexOf("/natives/") < 0)
+                out.add(f.substring(0, Math.max(0, f.lastIndexOf('/'))));
         }
-        if (roots.isEmpty()) return null;
-        java.util.Collections.sort(roots);
-        List<String> alts = roots.size() > 1 ? roots.subList(1, roots.size()) : new ArrayList<String>();
-        return new Layout(roots.get(0), new ArrayList<>(alts));
+        return new ArrayList<>(out);
     }
 
     /** Returns the path relative to the chosen root, or null if the entry lies outside it. */

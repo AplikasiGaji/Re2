@@ -238,7 +238,10 @@ public class ModsActivity extends Activity {
         StringBuilder s = new StringBuilder(getString(R.string.mods_applied, r.active));
         if (r.overridden > 0) s.append("  ").append(getString(R.string.mods_overridden, r.overridden));
         if (r.skippedForeign > 0) s.append("  ").append(getString(R.string.mods_skipped, r.skippedForeign));
-        if (r.pakCollisions > 0) s.append('\n').append(getString(R.string.mods_pak_collision, r.pakCollisions));
+        if (r.paks > 0) s.append('\n').append(getString(R.string.mods_paks, r.paks));
+        if (r.invalidated > 0) s.append('\n').append(getString(R.string.mods_invalidated, r.invalidated));
+        if (r.lockedPaks > 0) s.append('\n').append(getString(R.string.mods_locked_paks, r.lockedPaks));
+        if (!r.noMatch.isEmpty()) s.append('\n').append(getString(R.string.mods_no_match, android.text.TextUtils.join(", ", r.noMatch)));
         return s.toString();
     }
 
@@ -323,10 +326,12 @@ public class ModsActivity extends Activity {
                     ModManager.ImportResult r = tree
                             ? mods.importTree(getContentResolver(), u, name)
                             : mods.importZip(getContentResolver(), u, name);
-                    importedIds.add(r.mod.id);
-                    out.append(getString(R.string.mods_imported, r.mod.name, r.mod.files)).append('\n');
-                    if (r.mod.unsupported > 0) out.append(getString(R.string.mods_unsupported, r.mod.unsupported)).append('\n');
-                    if (r.alternatives > 0) out.append(getString(R.string.mods_variants, r.alternatives)).append('\n');
+                    for (ModManager.Mod m : r.mods) {
+                        importedIds.add(m.id);
+                        out.append(getString(R.string.mods_imported, m.name, m.files)).append('\n');
+                        if (m.unsupported > 0) out.append(getString(R.string.mods_unsupported, m.unsupported)).append('\n');
+                    }
+                    if (r.mods.size() > 1) out.append(getString(R.string.mods_variants, r.mods.size())).append('\n');
                 } catch (ModManager.ModError e) {
                     out.append(name).append(": ").append(getString(e.res, e.args)).append('\n');
                 } catch (Exception e) {

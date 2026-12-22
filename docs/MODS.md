@@ -3,70 +3,51 @@
 The launcher has a **Mods** button that opens an on-device mod manager. Mods are imported inside the app —
 no PC, no manual file copying into the game folder.
 
-## How it works
+## How it works (the Fluffy Mod Manager way)
 
-- **Import:** *Import Mod (ZIP)* (multi-select allowed) or *Import Mod Folder* (an already extracted mod).
-  The importer finds the mod root automatically, also when the archive wraps everything in one extra folder.
-  `modinfo.ini` (Fluffy format: `name=`, `version=`, `author=`, `description=`) is used for the list entry.
-- **Enable / disable:** tick the box. Nothing is installed until a mod is ticked.
-- **Load order:** ▲ / ▼. Mods lower in the list override files of mods above them (same as Fluffy).
-- **Delete:** removes the mod and every file it placed.
-- **Original game is never modified.** Active mod files are placed in `user/game_overlay/`, the copy-on-write layer the
-  runtime already resolves *before* the read-only game folder (`runtime/src/k32_file.c`, `w64_host_path`).
-  Unticking or deleting a mod restores the stock game exactly.
+- **Import:** *Import Mod (ZIP)* or *Import Mod Folder*. Every folder that holds `natives/x64/` or a `.pak` is listed as
+  its own mod, so an archive with several variants gives several entries. `modinfo.ini` names them.
+- **Loose files** go into `user/game_overlay/`. The matching entries in the game's PAKs (base, patches, DLC) are
+  *invalidated*: their path hashes are zeroed, so the engine reads the loose file.
+- **PAK mods** (any file name) are copied into the game folder as the next free `re_chunk_000.pak.patch_NNN.pak`.
+- **Load order:** mods lower in the list win, between loose and PAK mods too.
+- **Restore:** every PAK change is journaled in `user/mods/invalidated.json` before it is made and undone before each
+  apply. With no mod enabled, the imported PAKs are byte for byte as before and no mod patch remains.
+  This changes the app's imported copy only, never the files on your PC.
+- **Re-import:** enabled mods are applied again after importing game files.
 
-## Conflict warnings
-
-If two mods ship the same file, the manager warns you in three places:
-
-- right after **import** (status line names both mods and the number of shared files),
-- as a ⚠ line on each affected mod card (orange = both enabled and one is being overridden, yellow = they *would* conflict if both were enabled; tap it for the file list),
-- as a **popup when you enable** a mod that overrides, or is overridden by, another active mod.
-
-The mod lower in the list wins; use ▲ / ▼ or untick one of them to resolve it.
-
-Only files this manager installed are ever replaced or removed. A file that already exists in the overlay for another
-reason is left alone and reported as "skipped".
-
-## Supported mod content
+## Which Nexus Mods downloads work
 
 | Content | Supported |
 |---|---|
-| Loose files under `natives/...` | yes |
-| PAK patches `re_chunk_000.pak.patch_NNN.pak` | yes (see numbering below) |
-| `.zip` archives, extracted folders | yes |
-| `.rar` / `.7z` | no — extract first, then use *Import Mod Folder* |
-| DLL / REFramework / Lua plug-ins | no — reported and skipped |
+| Loose files under `natives/x64/...` (DX11 / non-RT) | yes |
+| `.pak` mods | yes |
+| `.zip`, extracted folders | yes |
+| `.rar` / `.7z` | no: extract first, then *Import Mod Folder* |
+| `natives/STM/...` (ray-tracing version) | no: rejected, the file formats differ |
+| DLL / REFramework / Lua plug-ins | no: skipped |
 
-Everything else in an archive (readme, screenshots, …) is ignored. Paths are normalised to lower case because the
-RE Engine requests lower-case paths and Android file systems are case-sensitive.
+A warning appears when nothing in an enabled mod matches the game's files (usually a mod for another version).
+PAKs with an encrypted entry table are not edited; the manager says so.
 
-## Important: loose `natives` files vs. PAK patches
+Import the game from a clean PC install (Steam: *Verify integrity of game files*, mods uninstalled in Fluffy).
 
-The upstream README documents one test (issue #44, Infinite Ammo) where the `natives` folder **alone did not work**, while the
-PAK patches written by Fluffy Mod Manager **together with** the matching `natives` folder did. The manager therefore supports both.
-Recommended workflow for mods that need PAK patches:
+## DLC
 
-1. Install the mod with Fluffy Mod Manager on a PC copy of the game.
-2. Put the generated `re_chunk_000.pak.patch_NNN.pak` and the mod's `natives/` folder into one ZIP.
-3. Import that ZIP with the in-app manager.
-
-**PAK patch numbers:** a patch that has the same number as one of the game's own patches is *skipped* (it would shadow the
-game's patch). Rename it to the next free number and import again. This app does not generate PAK patches itself.
+A DLC counts as installed only when its file is in the imported folder: `<AppID>/re_dlc_000.pak` or
+`dlc/re_dlc_stm_<AppID>.pak`, AppIDs 920560–920571. The import result lists what was found.
 
 ## Storage
 
-- Library: `<app files>/user/mods/<id>/files/` (+ `index.json`, `installed.json`)
-- Active files: `<app files>/user/game_overlay/`
-- Active files are hard-linked from the library when the file system allows it (no extra space); otherwise copied.
-- Uninstalling the app deletes mods together with the saves — back up `Android/data/ch.plum.re2recomp/files/` first.
+- Library: `<app files>/user/mods/<id>/files/` (+ `index.json`, `installed.json`, `invalidated.json`)
+- Uninstalling the app deletes mods together with the saves; back up `Android/data/ch.plum.re2recomp/files/` first.
 
 ## Tests
 
-`ModCore` (archive layout detection, path sanitising, load order) is Android-free and covered by
-`tools/tests/ModCoreTest.java`:
+`tools/test/ModCoreTest.java` and `tools/test/PakModTest.java` are Android-free:
 
 ```sh
-javac -d /tmp/t android/app/src/main/java/ch/plum/re2recomp/ModCore.java tools/tests/ModCoreTest.java
-java -ea -cp /tmp/t ch.plum.re2recomp.ModCoreTest
+J=android/app/src/main/java/ch/plum/re2recomp
+javac -d /tmp/t $J/ModCore.java $J/PakFile.java $J/GameContent.java tools/test/ModCoreTest.java tools/test/PakModTest.java
+java -ea -cp /tmp/t ch.plum.re2recomp.ModCoreTest && java -ea -cp /tmp/t ch.plum.re2recomp.PakModTest
 ```

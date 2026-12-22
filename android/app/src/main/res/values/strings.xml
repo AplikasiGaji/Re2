@@ -95,7 +95,7 @@
     <string name="pad_hide">Pad ✕</string>
     <string name="btn_mods">Mods</string>
     <string name="mods_title">Mod Manager</string>
-    <string name="mods_hint">Import a mod (.zip or extracted folder), then tick it to activate it. Mods lower in the list override those above. The original game files are never modified — untick or delete a mod to restore the stock game.</string>
+    <string name="mods_hint">Import a mod (.zip or extracted folder) made for the DX11 (non-RT) version, then tick it. Mods lower in the list override those above. Untick or delete all mods to restore the imported game files.</string>
     <string name="mods_btn_import_zip">Import Mod (ZIP)</string>
     <string name="mods_btn_import_folder">Import Mod Folder</string>
     <string name="mods_btn_back">Back</string>
@@ -108,7 +108,7 @@
     <string name="mods_by">by %1$s</string>
     <string name="mods_files_size">%1$d files · %2$s</string>
     <string name="mods_unsupported">%1$d DLL / REFramework / Lua files are not supported and were skipped.</string>
-    <string name="mods_variants">This archive contains %1$d other variant folder(s); only the first was imported.</string>
+    <string name="mods_variants">The archive holds %1$d variants; each is listed separately. Tick only the ones you want.</string>
     <string name="mods_applied">%1$d mod files active.</string>
     <string name="mods_overridden">%1$d overridden by load order.</string>
     <string name="mods_skipped">%1$d skipped (file already exists in game overlay).</string>
@@ -116,6 +116,15 @@
     <string name="mods_delete_confirm">Delete mod \"%1$s\"?</string>
     <string name="mods_err_unreadable">The selected file or folder could not be read.</string>
     <string name="mods_err_not_zip">This is not a readable ZIP archive. Extract .rar / .7z files first and import the folder instead.</string>
-    <string name="mods_err_no_payload">No usable mod files found (expected a natives/ folder or re_chunk_000.pak.patch_NNN.pak).</string>
-    <string name="mods_pak_collision">%1$d PAK patch(es) skipped: a patch with the same number already exists in the game folder. Rename it to the next free number (e.g. re_chunk_000.pak.patch_NNN.pak) and re-import.</string>
+    <string name="mods_err_no_payload">No usable mod files found (expected a natives/x64 folder or a .pak file).</string>
+    <string name="imp_done_dlc">DLC found (%1$d): %2$s</string>
+    <string name="imp_no_dlc">No DLC files found. DLC shows up in the game only when its files are in the folder you import.</string>
+    <string name="imp_incomplete">Import incomplete: %1$d file(s) are missing or damaged, e.g. %2$s. Import again.</string>
+    <string name="imp_mods_failed">Mods could not be re-applied: %1$s</string>
+    <string name="mods_err_rt_only">This mod is for the ray-tracing version (natives/STM). Download the DX11 / non-RT version of the mod.</string>
+    <string name="mods_err_bad_pak">%1$s is not a valid RE Engine PAK file.</string>
+    <string name="mods_paks">%1$d PAK mod(s) installed as game patches.</string>
+    <string name="mods_invalidated">%1$d original PAK entries switched off.</string>
+    <string name="mods_locked_paks">%1$d game PAK(s) are encrypted; loose files may not override their contents.</string>
+    <string name="mods_no_match">Warning: nothing in these mods matches the game’s files, so they may have no effect: %1$s</string>
 </resources>

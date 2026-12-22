@@ -120,7 +120,8 @@ final class GameImporter {
     private void list(Uri tree, String docId, String prefix, List<Doc> out) {
         List<String[]> dirs = new ArrayList<>();
         try (Cursor c = children(tree, docId)) {
-            if (c == null) return;
+            // a folder that cannot be listed must not pass as an empty one
+            if (c == null) throw new IllegalStateException(prefix.isEmpty() ? "/" : prefix);
             while (c.moveToNext()) {
                 String id = c.getString(0), name = c.getString(1), mime = c.getString(2);
                 String rel = prefix + name;
@@ -161,7 +162,10 @@ final class GameImporter {
                     copy(in, out, d.rel);
                 }
             }
-            return new Result(true, ctx.getString(R.string.imp_done, files.size(), total / 1e9));
+            List<String> bad = new ArrayList<>();
+            for (Doc d : files) check(d.rel, d.size, bad);
+            if (!bad.isEmpty()) return new Result(false, ctx.getString(R.string.imp_incomplete, bad.size(), bad.get(0)));
+            return new Result(true, ctx.getString(R.string.imp_done, files.size(), total / 1e9) + "\n" + dlcSummary());
         } catch (Exception e) {
             return new Result(false, ctx.getString(R.string.imp_failed, String.valueOf(e.getMessage())));
         }
@@ -359,12 +363,32 @@ final class GameImporter {
                 if (out.isFile() && out.length() == e.size) { done += e.size; tick(rel); }
                 else try (InputStream in = openEntryStream(ch, e)) { copy(in, out, rel); }
             }
+            List<String> bad = new ArrayList<>();
+            for (ZEntry e : filtered) check(e.name, e.size, bad);
+            if (!bad.isEmpty()) return new Result(false, ctx.getString(R.string.imp_incomplete, bad.size(), bad.get(0)));
         } catch (Exception e) {
             return new Result(false, ctx.getString(R.string.imp_extract_failed, String.valueOf(e.getMessage())));
         }
         if (!installed(dest)) return new Result(false, ctx.getString(R.string.imp_pack_incomplete));
         if (afterwards != null) try { afterwards.run(); } catch (RuntimeException ignored) { }
-        return new Result(true, ctx.getString(R.string.imp_pack_done, total / 1e9));
+        return new Result(true, ctx.getString(R.string.imp_pack_done, total / 1e9) + "\n" + dlcSummary());
+    }
+
+    /** Every listed file must be there at its size, and every PAK must start like one. A damaged copy is removed. */
+    private void check(String rel, long size, List<String> bad) {
+        File f = new File(dest, rel);
+        boolean pak = rel.toLowerCase(Locale.ROOT).endsWith(".pak");
+        if (f.isFile() && (size <= 0 || f.length() == size) && (!pak || PakFile.isPak(f))) return;
+        f.delete();
+        bad.add(rel);
+    }
+
+    private String dlcSummary() {
+        List<Integer> ids = GameContent.installedDlc(dest);
+        if (ids.isEmpty()) return ctx.getString(R.string.imp_no_dlc);
+        StringBuilder names = new StringBuilder();
+        for (int id : ids) names.append(names.length() > 0 ? ", " : "").append(GameContent.DLC.get(id));
+        return ctx.getString(R.string.imp_done_dlc, ids.size(), names.toString());
     }
 
     private static int order(String rel) {

@@ -679,7 +679,7 @@ public class Launcher extends Activity {
             } else {
                 r = imp.extractPack(pack, afterwards);
             }
-            final GameImporter.Result res = r;
+            final GameImporter.Result res = r.ok ? reapplyMods(r) : r;
             ui.post(() -> {
                 importer = null;
                 if (packFd != null) { try { packFd.close(); } catch (Exception ignored) { } packFd = null; }
@@ -690,6 +690,17 @@ public class Launcher extends Activity {
                 status.setText(ok ? getString(R.string.status_ready_to_play, res.message) : res.message);
             });
         }, "unpack").start();
+    }
+
+    /** New game files lose the mods' PAK changes; put the enabled mods back. Not for the main thread. */
+    private GameImporter.Result reapplyMods(GameImporter.Result imported) {
+        try {
+            new ModManager(userDir(this), gameDir(this)).apply();
+            return imported;
+        } catch (Exception e) {
+            return new GameImporter.Result(true,
+                    imported.message + "\n" + getString(R.string.imp_mods_failed, String.valueOf(e.getMessage())));
+        }
     }
 
     private void editShoulders() {
@@ -860,7 +871,8 @@ public class Launcher extends Activity {
             status.setText(getString(R.string.progress_copying, file, done / 1e9, total / 1e9, rate));
         }));
         new Thread(() -> {
-            GameImporter.Result r = importer.importTree(tree);
+            GameImporter.Result imported = importer.importTree(tree);
+            final GameImporter.Result r = imported.ok ? reapplyMods(imported) : imported;
             ui.post(() -> {
                 importer = null;
                 setBusy(false);
