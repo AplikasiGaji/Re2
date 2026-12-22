@@ -38,9 +38,14 @@ jobs:
             echo "::warning::Signing secrets missing: temporary key, no release will be published"
             exit 0
           fi
-          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          # the build runs in Docker, which only sees the repo (mounted at /w); work/ is never committed
+          mkdir -p work
+          echo "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > work/release.keystore
+          # fail now, not after 15 minutes, if a secret is wrong
+          keytool -list -keystore work/release.keystore -storepass "$KEYSTORE_PASSWORD" -alias re2recomp >/dev/null \
+            || { echo "::error::KEYSTORE_BASE64 or KEYSTORE_PASSWORD is wrong"; exit 1; }
           {
-            echo "RE2_KEYSTORE=$RUNNER_TEMP/release.keystore"
+            echo "RE2_KEYSTORE=/w/work/release.keystore"
             echo "RE2_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
             echo "RE2_KEY_ALIAS=re2recomp"
             echo "RE2_KEY_PASSWORD=$KEYSTORE_PASSWORD"
