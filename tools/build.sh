@@ -106,16 +106,8 @@ LIFTED=$("$NM" -D android/app/src/main/jniLibs/arm64-v8a/libmain.so 2>/dev/null 
 "$READELF" -lW android/app/src/main/jniLibs/arm64-v8a/libmain.so | grep LOAD
 echo "Clean-room ELF check PASS (0 lifted symbols)"
 
-echo "== 5b/7 build the RE3 engine (RE2 sources + re3/overlay) as libre3main.so"
-T="$ROOT/work/re3tree"
-rm -rf "$T"; mkdir -p "$T"
-tar --exclude=./work --exclude=./out --exclude=./android/app/src/main/jniLibs \
-  --exclude='./build/android*' --exclude=./jit/target -cf - . | tar -xf - -C "$T"
-cp -a re3/overlay/. "$T/"
-sed -i 's/re2_config\.ini/re3_config.ini/g' "$T/android/native/android_main.c"
-(cd "$T/jit" && cargo build --release --target aarch64-linux-android --lib)
-(cd "$T" && W64_LAZY_JIT=1 sh tools/build_android_so.sh)
-cp "$T/android/app/src/main/jniLibs/arm64-v8a/libmain.so" android/app/src/main/jniLibs/arm64-v8a/libre3main.so
+echo "== 5b/7 build the RE3 engine (same sources, -DW64_GAME_RE3) as libre3main.so"
+W64_LAZY_JIT=1 W64_GAME_RE3=1 sh tools/build_android_so.sh
 "$NM" -D android/app/src/main/jniLibs/arm64-v8a/libre3main.so | grep -q Java_ch_plum_re2recomp_Re2Activity_ || { echo "ERROR: RE3 JNI symbols missing"; exit 1; }
 
 echo "== 6/7 generate procedural launcher icons"

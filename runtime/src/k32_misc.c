@@ -3,6 +3,7 @@
  * process/system info, code pages and locale, exceptions and unwinding hooks.
  */
 #define _GNU_SOURCE
+#include "game_id.h"
 #include "w64.h"
 #include <ctype.h>
 #include <pthread.h>
@@ -264,7 +265,7 @@ static void GetEnvironmentStringsW_(CPU *c)
 }
 static void FreeEnvironmentStringsW_(CPU *c) { free(AP(0)); RET(1); }
 
-static const char *exe_win = "C:\\Game\\re2.exe";
+static const char *exe_win = "C:\\Game\\" GAME_EXE;
 static char *g_cmdline_a;
 static uint16_t *g_cmdline_w;
 static void cmdline_init(void)

@@ -1,6 +1,7 @@
 /*
  * steam.c - steam_api64.dll offline shim for Resident Evil 2 (AppID 883710).
  */
+#include "game_id.h"
 #include "w64.h"
 #include <dirent.h>
 #include <pthread.h>
@@ -212,14 +213,20 @@ static int g_nseen;
 
 static void make_iface(CPU *c, const char *ver);
 
-/* RE2's DLC AppIDs. As in Orion Emu, one is installed only if its files are in the game folder.
+/* The game's DLC AppIDs. As in Orion Emu, one is installed only if its files are in the game folder.
  * Keep the paths in step with GameContent.java. */
-#define DLC_FIRST 920560u
-#define DLC_LAST  920571u
+static const uint32_t k_dlc[] = GAME_DLC_IDS;
+#define DLC_COUNT (sizeof k_dlc / sizeof *k_dlc)
+static int is_dlc(uint32_t id)
+{
+    for (size_t i = 0; i < DLC_COUNT; i++) if (k_dlc[i] == id) return 1;
+    return 0;
+}
 static int dlc_present(uint32_t id)
 {
     static const char *const paths[] = {
         "C:\\Game\\%u\\re_dlc_000.pak", "C:\\Game\\dlc\\re_dlc_stm_%u.pak", "C:\\Game\\dlc\\re_dlc_%u.pak",
+        "C:\\Game\\re_dlc_stm_%u.pak",
     };
     for (size_t i = 0; i < sizeof paths / sizeof *paths; i++) {
         char win[128], host[1400];
@@ -283,7 +290,7 @@ static void method(CPU *c)
         else if (k == 3) r = (uint64_t)time(NULL);
         else if (k == 4) r = (uintptr_t)"US";
         else if (k == 7) r = 255;
-        else if (k == 8) r = 883710;                          /* Resident Evil 2 Steam AppID */
+        else if (k == 8) r = GAME_APPID;                      /* the game's Steam AppID */
         else if (k == 10) { /* IsAPICallCompleted(hSteamAPICall, pbFailed) */
             if (A(2)) wr8(A(2), 0);
             r = (A(1) != 0) ? 1 : 0;
@@ -298,14 +305,15 @@ static void method(CPU *c)
         if (k == 0) r = 1;                                    /* BIsSubscribed */
         else if (k == 6 || k == 7) {                          /* BIsSubscribedApp, BIsDlcInstalled */
             uint32_t id = AU(1);
-            r = (id < DLC_FIRST || id > DLC_LAST) ? 1 : dlc_present(id);
+            r = is_dlc(id) ? dlc_present(id) : 1;
         }
         else if (k == 10) {                                   /* GetDLCCount */
-            for (uint32_t id = DLC_FIRST; id <= DLC_LAST; id++) r += dlc_present(id);
+            for (size_t i = 0; i < DLC_COUNT; i++) r += dlc_present(k_dlc[i]);
         }
         else if (k == 11) { /* BGetDLCDataByIndex(i, AppId_t *, bool *available, char *name, int size) */
             int want = AI(1);
-            for (uint32_t id = DLC_FIRST; id <= DLC_LAST && want >= 0; id++) {
+            for (size_t i = 0; i < DLC_COUNT && want >= 0; i++) {
+                uint32_t id = k_dlc[i];
                 if (!dlc_present(id) || want--) continue;
                 if (A(2)) *(uint32_t *)AP(2) = id;
                 if (A(3)) wr8(A(3), 1);
