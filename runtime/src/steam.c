@@ -212,6 +212,24 @@ static int g_nseen;
 
 static void make_iface(CPU *c, const char *ver);
 
+/* RE2's DLC AppIDs. As in Orion Emu, one is installed only if its files are in the game folder.
+ * Keep the paths in step with GameContent.java. */
+#define DLC_FIRST 920560u
+#define DLC_LAST  920571u
+static int dlc_present(uint32_t id)
+{
+    static const char *const paths[] = {
+        "C:\\Game\\%u\\re_dlc_000.pak", "C:\\Game\\dlc\\re_dlc_stm_%u.pak", "C:\\Game\\dlc\\re_dlc_%u.pak",
+    };
+    for (size_t i = 0; i < sizeof paths / sizeof *paths; i++) {
+        char win[128], host[1400];
+        snprintf(win, sizeof win, paths[i], id);
+        w64_host_path(win, host, sizeof host);
+        if (access(host, R_OK) == 0) return 1;
+    }
+    return 0;
+}
+
 static void method(CPU *c)
 {
     const char *n = w64_current_hostfn();
@@ -266,7 +284,24 @@ static void method(CPU *c)
         }
         else if (k == 21) r = (uintptr_t)"english";
     } else if (!strncmp(ifn, "STEAMAPPS_INTERFACE_VERSION", 27) || !strncmp(ifn, "SteamApps", 9)) {
-        if (k == 0 || k == 6 || k == 7) r = 1;                /* BIsSubscribed, BIsSubscribedApp, BIsDlcInstalled */
+        if (k == 0) r = 1;                                    /* BIsSubscribed */
+        else if (k == 6 || k == 7) {                          /* BIsSubscribedApp, BIsDlcInstalled */
+            uint32_t id = AU(1);
+            r = (id < DLC_FIRST || id > DLC_LAST) ? 1 : dlc_present(id);
+        }
+        else if (k == 10) {                                   /* GetDLCCount */
+            for (uint32_t id = DLC_FIRST; id <= DLC_LAST; id++) r += dlc_present(id);
+        }
+        else if (k == 11) { /* BGetDLCDataByIndex(i, AppId_t *, bool *available, char *name, int size) */
+            int want = AI(1);
+            for (uint32_t id = DLC_FIRST; id <= DLC_LAST && want >= 0; id++) {
+                if (!dlc_present(id) || want--) continue;
+                if (A(2)) *(uint32_t *)AP(2) = id;
+                if (A(3)) wr8(A(3), 1);
+                if (A(4) && AI(5) > 0) snprintf(AP(4), (size_t)AI(5), "DLC %u", id);
+                r = 1;
+            }
+        }
         else if (k == 4) r = (uintptr_t)"english";
         else if (k == 5) r = (uintptr_t)"english";
         else if (k == 15) r = 0;

@@ -16,37 +16,23 @@ public class ModCoreTest {
         eq(ModCore.cleanRel("a//b/./c"), "a/b/c");
         eq(ModCore.cleanRel(""), null);
 
-        // payload whitelist
-        eq(ModCore.isPayloadPath("natives/stm/a.tex.10"), true);
-        eq(ModCore.isPayloadPath("re_chunk_000.pak.patch_001.pak"), true);
+        // payload: DX11 loose files and PAKs in the mod root
+        eq(ModCore.isPayloadPath("natives/x64/a.tex.10"), true);
+        eq(ModCore.isPayloadPath("natives/stm/a.tex.34"), false);
+        eq(ModCore.isPayloadPath("cool costume.pak"), true);
+        eq(ModCore.isPayloadPath("extra/x.pak"), false);
         eq(ModCore.isPayloadPath("readme.txt"), false);
-        eq(ModCore.isPayloadPath("modinfo.ini"), false);
-        eq(ModCore.isPayloadPath("screens/natives.png"), false);
+        eq(ModCore.isRayTracingPath("m/natives/stm/a"), true);
         eq(ModCore.isUnsupported("dinput8.dll"), true);
         eq(ModCore.isUnsupported("reframework/autorun/x.lua"), true);
-        eq(ModCore.isUnsupported("natives/stm/a.tex.10"), false);
 
-        // layout: root-level natives
-        List<String> a = Arrays.asList("modinfo.ini", "natives/stm/a.tex.10", "readme.txt");
-        eq(ModCore.detectRoot(a).root, "");
-        // layout: wrapped in a single folder
-        List<String> b = Arrays.asList("cool mod/modinfo.ini", "cool mod/natives/stm/a.tex.10");
-        eq(ModCore.detectRoot(b).root, "cool mod");
-        eq(ModCore.stripRoot("cool mod/natives/stm/a.tex.10", "cool mod"), "natives/stm/a.tex.10");
+        // roots: every variant is its own mod
+        eq(ModCore.roots(Arrays.asList("modinfo.ini", "natives/x64/a", "readme.txt")), Arrays.asList(""));
+        eq(ModCore.roots(Arrays.asList("b opt/natives/x64/x", "a opt/natives/x64/x")), Arrays.asList("a opt", "b opt"));
+        eq(ModCore.roots(Arrays.asList("m/a.pak", "m/b.pak", "n/c.pak")), Arrays.asList("m", "n"));
+        eq(ModCore.roots(Arrays.asList("natives/stm/x", "readme.txt", "x.dll")).isEmpty(), true);
+        eq(ModCore.stripRoot("cool mod/natives/x64/a", "cool mod"), "natives/x64/a");
         eq(ModCore.stripRoot("other/x", "cool mod"), null);
-        // layout: pak patch only
-        List<String> c = Arrays.asList("m/re_chunk_000.pak.patch_005.pak");
-        eq(ModCore.detectRoot(c).root, "m");
-        // layout: two variants at same depth -> first alphabetical, other reported
-        List<String> d = Arrays.asList("b opt/natives/stm/x", "a opt/natives/stm/x");
-        ModCore.Layout ld = ModCore.detectRoot(d);
-        eq(ld.root, "a opt");
-        eq(ld.alternatives.size(), 1);
-        // layout: shallowest wins
-        List<String> e = Arrays.asList("natives/stm/x", "extra/natives/stm/y");
-        eq(ModCore.detectRoot(e).root, "");
-        // nothing usable
-        eq(ModCore.detectRoot(Arrays.asList("readme.txt", "x.dll")), null);
 
         // modinfo.ini
         ModCore.Meta m = ModCore.parseModInfo("\uFEFFname=Leon Retex\r\nversion = 1.2\nAuthor=Bob\ndescription=Better = faces\nscreenshot=a.png\n");

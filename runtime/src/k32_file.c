@@ -123,6 +123,7 @@ void w64_host_path(const char *win, char *out, size_t cap)
             char ov[1400];
             snprintf(ov, sizeof ov, "%s/game_overlay%s", w64_userdir, tmp + gl);
             struct stat ovst;
+            ci_resolve(ov);         /* mod files are stored lower-case; the request need not be */
             if (lstat(ov, &ovst) == 0) {
                 snprintf(out, cap, "%s", ov);
                 return;
