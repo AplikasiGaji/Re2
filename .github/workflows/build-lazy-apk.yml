@@ -54,8 +54,11 @@ jobs:
         if: github.event.inputs.publish_release == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.event.inputs.release_tag || 'v0.1.0-lazy' }}
         run: |
-          TAG="${{ github.event.inputs.release_tag || 'v0.1.0-lazy' }}"
+          # tags cannot contain spaces: "v0.1.0-lazy update" becomes "v0.1.0-lazy-update"
+          TAG=$(printf '%s' "$RELEASE_TAG" | tr -cs 'A-Za-z0-9._-' '-' | sed 's/^[-.]*//; s/[-.]*$//')
+          git check-ref-format "refs/tags/$TAG" || { echo "::error::Invalid release tag: $RELEASE_TAG"; exit 1; }
           APK=$(ls out/ResidentEvil2-Android-Lazy-*.apk | head -n 1)
           NOTES="Clean-room **Lazy JIT Edition** (zero copyrighted game files, no PC build required). Install on ARM64 Android, import your legally owned **PC Resident Evil 2 / Biohazard RE:2 (DirectX 11 non-RT branch)** folder or ZIP/ZIP64 pack (internal storage or removable SD card), and play — x86-64 code from \`re2.exe\` compiles on-device via Cranelift ARM64 JIT into a persistent cache."
           if gh release view "$TAG" >/dev/null 2>&1; then
