@@ -12,29 +12,54 @@ import java.util.function.Consumer;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
-/** Save data lives in Android/obb/<package>/saves. */
+/** Save data lives in Android/media/<package>/saves. */
 final class SaveData {
     static final int PICK = 7301;
     private static final int LIMIT = 32 << 20;
 
     static File dir(Activity a) {
-        File d = new File(a.getObbDir(), "saves");
-        if (!d.isDirectory() && d.mkdirs()) migrate(a, d);
+        File[] media = a.getExternalMediaDirs();
+        File d = media.length > 0 && media[0] != null ? new File(media[0], "saves")
+                : new File(Launcher.userDir(a), "steam_saves");
+        d.mkdirs();
+        if (!new File(d, ".nomedia").exists()) migrate(a, d);
         return d;
     }
 
-    /** Copies saves from the earlier locations once; the originals stay. */
+    /** Once: the obb saves are the current ones and replace older copies (which are backed up). */
     private static void migrate(Activity a, File to) {
-        List<File> old = new ArrayList<>();
-        for (File m : a.getExternalMediaDirs()) if (m != null) old.add(new File(m, "saves"));
-        old.add(new File(Launcher.userDir(a), "steam_saves"));
-        for (File o : old) {
-            File[] files = o.listFiles();
-            if (files == null) continue;
-            for (File f : files) {
+        try {
+            File[] obb = new File(a.getObbDir(), "saves").listFiles(File::isFile);
+            if (obb != null) for (File f : obb) {
                 File dst = new File(to, f.getName());
-                if (f.isFile() && !dst.exists()) try { Files.copy(f.toPath(), dst.toPath()); } catch (IOException ignored) { }
+                if (dst.exists()) backup(to, dst);
+                Files.copy(f.toPath(), dst.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             }
+            File[] early = new File(Launcher.userDir(a), "steam_saves").listFiles(File::isFile);
+            if (early != null) for (File f : early) {
+                File dst = new File(to, f.getName());
+                if (!dst.exists()) Files.copy(f.toPath(), dst.toPath());
+            }
+            new File(to, ".nomedia").createNewFile();      // also marks the move as done
+        } catch (IOException ignored) {
+            // no marker: tried again next time
+        }
+    }
+
+    private static void backup(File saves, File f) throws IOException {
+        File b = new File(saves.getParentFile(), "saves_backup/" + System.currentTimeMillis());
+        b.mkdirs();
+        Files.copy(f.toPath(), new File(b, f.getName()).toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    /** AccountID from a userdata folder number or a SteamID64; 0 if neither. */
+    static long accountId(String s) {
+        try {
+            long v = Long.parseLong(s.trim());
+            if (v > 0x0110000100000000L && v <= 0x01100001FFFFFFFFL) return v - 0x0110000100000000L;
+            return v > 0 && v <= 0xFFFFFFFFL ? v : 0;
+        } catch (NumberFormatException e) {
+            return 0;
         }
     }
 
@@ -49,6 +74,24 @@ final class SaveData {
         if (data.getClipData() != null) {
             for (int i = 0; i < data.getClipData().getItemCount(); i++) uris.add(data.getClipData().getItemAt(i).getUri());
         } else if (data.getData() != null) uris.add(data.getData());
+        android.widget.EditText id = new android.widget.EditText(a);
+        id.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        id.setHint("Steam ID pemilik save");
+        android.app.AlertDialog dialog = new android.app.AlertDialog.Builder(a).setTitle("Import save")
+                .setMessage("Langsung: tanpa Steam ID (coba ini dulu).\nPakai Steam ID: isi nomor folder userdata atau SteamID64 akun pembuat save.")
+                .setView(id).setNegativeButton(android.R.string.cancel, null)
+                .setNeutralButton("Langsung", (d, w) -> run(a, uris, 0, done))
+                .setPositiveButton("Pakai Steam ID", null).show();
+        // set after show() so a wrong ID keeps the dialog open
+        dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            long account = accountId(id.getText().toString());
+            if (account == 0) { id.setError("Steam ID tidak valid"); return; }
+            dialog.dismiss();
+            run(a, uris, account, done);
+        });
+    }
+
+    private static void run(Activity a, List<Uri> uris, long account, Consumer<String> done) {
         new Thread(() -> {
             String msg;
             try {
@@ -56,17 +99,21 @@ final class SaveData {
                 Map<String, byte[]> found = new LinkedHashMap<>();
                 for (Uri u : uris) read(a, u, found);
                 if (found.isEmpty()) throw new IOException("tidak ada file save RE2 yang valid");
-                File d = dir(a), backup = new File(d.getParentFile(), "saves_backup/" + System.currentTimeMillis());
+                File d = dir(a);
                 for (Map.Entry<String, byte[]> e : found.entrySet()) {
                     File dst = new File(d, e.getKey());
-                    if (dst.exists()) {
-                        backup.mkdirs();
-                        Files.copy(dst.toPath(), new File(backup, e.getKey()).toPath());
-                    }
+                    if (dst.exists()) backup(d, dst);
                     File part = new File(d, e.getKey() + ".part");
                     Files.write(part.toPath(), e.getValue());
                     if (!part.renameTo(dst)) throw new IOException("gagal menulis " + e.getKey());
                 }
+                // steam_id.txt is read by runtime/src/steam.c; without it the app's default account is used
+                File user = Launcher.userDir(a), idFile = new File(user, "steam_id.txt");
+                if (idFile.exists()) backup(d, idFile);
+                if (account > 0) {
+                    user.mkdirs();
+                    Files.write(idFile.toPath(), Long.toString(account).getBytes());
+                } else Files.deleteIfExists(idFile.toPath());
                 msg = "Save diimpor: " + found.size() + " file";
             } catch (Exception e) {
                 msg = "Import save gagal: " + e.getMessage();
@@ -84,15 +131,27 @@ final class SaveData {
         try (InputStream in = a.getContentResolver().openInputStream(u)) {
             if (!name.toLowerCase(Locale.ROOT).endsWith(".zip")) { add(name, in, out); return; }
             ZipInputStream z = new ZipInputStream(in);
-            for (ZipEntry e; (e = z.getNextEntry()) != null; ) if (!e.isDirectory()) add(e.getName(), z, out);
+            readZip(z, out);
         }
     }
 
-    /** Takes win64_save_data*.bin, or the PC's data*.bin under its runtime name. */
-    private static void add(String path, InputStream in, Map<String, byte[]> out) throws IOException {
-        String n = path.substring(path.lastIndexOf('/') + 1);
+    /** A PC folder (.../remote/win64_save/) wins over loose files elsewhere in the same zip. */
+    static void readZip(ZipInputStream z, Map<String, byte[]> out) throws IOException {
+        Map<String, byte[]> pc = new LinkedHashMap<>(), other = new LinkedHashMap<>();
+        for (ZipEntry e; (e = z.getNextEntry()) != null; ) {
+            if (e.isDirectory()) continue;
+            boolean isPc = e.getName().contains("remote/win64_save/");
+            add(e.getName(), z, isPc ? pc : other);
+        }
+        out.putAll(pc.isEmpty() ? other : pc);
+    }
+
+    /** Converts a PC or runtime file name to the runtime's; only intact DSSS saves are taken. */
+    static void add(String path, InputStream in, Map<String, byte[]> out) throws IOException {
+        String n = path.substring(path.lastIndexOf('/') + 1).toLowerCase(Locale.ROOT);
         if (n.startsWith("data")) n = "win64_save_" + n;
-        if (!n.matches("win64_save_data[A-Za-z0-9_\\-]*\\.bin")) return;
+        if (!n.matches("win64_save_data[a-z0-9_\\-]*\\.bin")) return;
+        n = n.replace("slot.bin", "Slot.bin");
         ByteArrayOutputStream b = new ByteArrayOutputStream();
         byte[] buf = new byte[65536];
         for (int r; (r = in.read(buf)) > 0; ) {
@@ -100,6 +159,10 @@ final class SaveData {
             if (b.size() > LIMIT) throw new IOException(n + " terlalu besar");
         }
         byte[] v = b.toByteArray();
-        if (v.length > 4 && v[0] == 'D' && v[1] == 'S' && v[2] == 'S' && v[3] == 'S') out.put(n, v);
+        if (v.length < 8 || v[0] != 'D' || v[1] != 'S' || v[2] != 'S' || v[3] != 'S') return;
+        // the last 4 bytes are the MurmurHash3 of everything before them
+        int stored = java.nio.ByteBuffer.wrap(v, v.length - 4, 4).order(java.nio.ByteOrder.LITTLE_ENDIAN).getInt();
+        if (PakFile.murmur3(Arrays.copyOf(v, v.length - 4)) != stored) throw new IOException(n + " rusak");
+        out.put(n, v);
     }
 }

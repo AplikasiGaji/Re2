@@ -230,6 +230,17 @@ static int dlc_present(uint32_t id)
     return 0;
 }
 
+/* The account of an imported save (<userdir>/steam_id.txt), else 1. */
+static uint64_t save_owner(void)
+{
+    char path[1200];
+    unsigned long long id = 0;
+    snprintf(path, sizeof path, "%s/steam_id.txt", w64_userdir[0] ? w64_userdir : ".");
+    FILE *f = fopen(path, "r");
+    if (f) { if (fscanf(f, "%llu", &id) != 1) id = 0; fclose(f); }
+    return 0x0110000100000000ull | (id && id <= 0xffffffffull ? id : 1);
+}
+
 static void method(CPU *c)
 {
     const char *n = w64_current_hostfn();
@@ -244,7 +255,7 @@ static void method(CPU *c)
     size_t pl = h ? (size_t)(h - n) : strlen(n);
     char ifn[64];
     snprintf(ifn, sizeof ifn, "%.*s", (int)pl, n);
-    const uint64_t steamid = 0x0110000100000001ull;
+    const uint64_t steamid = save_owner();
     uint64_t r = 0;
     int sret = 0;
     if (!strncmp(ifn, "SteamClient", 11)) {
