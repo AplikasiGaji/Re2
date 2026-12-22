@@ -109,7 +109,8 @@ echo "Clean-room ELF check PASS (0 lifted symbols)"
 echo "== 5b/7 build the RE3 engine (RE2 sources + re3/overlay) as libre3main.so"
 T="$ROOT/work/re3tree"
 rm -rf "$T"; mkdir -p "$T"
-tar --exclude=./work --exclude=./out --exclude=./android/app/src/main/jniLibs -cf - . | tar -xf - -C "$T"
+tar --exclude=./work --exclude=./out --exclude=./android/app/src/main/jniLibs \
+  --exclude='./build/android*' --exclude=./jit/target -cf - . | tar -xf - -C "$T"
 cp -a re3/overlay/. "$T/"
 (cd "$T/jit" && cargo build --release --target aarch64-linux-android --lib)
 (cd "$T" && W64_LAZY_JIT=1 sh tools/build_android_so.sh)
