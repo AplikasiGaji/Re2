@@ -12,7 +12,7 @@ android {
         applicationId = "ch.plum.re2recomp"
         minSdk = 29
         targetSdk = 35
-        versionCode = 25
+        versionCode = System.getenv("RE2_VERSION_CODE")?.toInt() ?: 25
         versionName = "0.3.13"
         ndk { abiFilters += "arm64-v8a" }
         val isLazy = System.getenv("RE2_LAZY_JIT") != "0"
@@ -27,6 +27,8 @@ android {
             keepDebugSymbols += "**/libvulkan_turnip.so"
         }
     }
+    packaging.resources.excludes += listOf("META-INF/LICENSE*", "META-INF/NOTICE*", "META-INF/DEPENDENCIES",
+        "META-INF/INDEX.LIST", "META-INF/versions/**")
     androidResources {
         noCompress += "bin"
     }
@@ -52,4 +54,10 @@ android {
     }
     // The performance HUD (ch.plum.re2recomp.hud) is Kotlin, ported from Orion Emu.
     kotlinOptions { jvmTarget = "17" }
+}
+
+dependencies {
+    implementation("org.apache.commons:commons-compress:1.26.2")
+    implementation("org.tukaani:xz:1.10")
+    implementation("com.github.junrar:junrar:7.5.5")
 }

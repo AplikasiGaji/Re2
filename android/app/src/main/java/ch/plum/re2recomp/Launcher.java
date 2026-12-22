@@ -488,6 +488,9 @@ public class Launcher extends Activity {
         imports.addView(cancelBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         left.addView(imports, Orion.stack(this, 10));
 
+        left.addView(Orion.button(this, "Resident Evil 3", false,
+                () -> startActivity(new Intent(this, app.re3.recomp.Launcher.class))), Orion.stack(this, 14));
+
         helpView = Orion.text(this, "", 11, Orion.INK_FAINT, false);
         helpView.setLineSpacing(0, 1.15f);
         left.addView(helpView, Orion.stack(this, 16));
@@ -597,7 +600,9 @@ public class Launcher extends Activity {
         root.addView(snow, new android.widget.FrameLayout.LayoutParams(-1, -1));
         root.setFitsSystemWindows(false);
         tools.addView(Orion.row(this, "Import save data", "File .bin atau .zip, disimpan di Android/obb", null, null,
-                () -> SaveData.pick(this)).view);
+                () -> { SaveData.pick(this); }).view);
+        tools.addView(Orion.row(this, "Check update", "Build " + BuildConfig.VERSION_CODE, null, null,
+                () -> Updater.check(this, true, status::setText)).view);
         Orion.Row[] sr = new Orion.Row[1];
         sr[0] = Orion.row(this, "Snowfall", null, SnowView.enabled(this) ? "On" : "Off", null, () -> {
             SnowView.setEnabled(this, !SnowView.enabled(this));
@@ -607,6 +612,10 @@ public class Launcher extends Activity {
         tools.addView(sr[0].view);
         setContentView(root);
         refresh();
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[] { android.Manifest.permission.POST_NOTIFICATIONS }, 1);
+        Updater.check(this, false, status::setText);
         if (getIntent().getBooleanExtra("autostart", false) && GameImporter.installed(gameDir(this))) {
             startGame();
         }
