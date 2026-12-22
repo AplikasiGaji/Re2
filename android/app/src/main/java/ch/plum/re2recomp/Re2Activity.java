@@ -207,7 +207,8 @@ public class Re2Activity extends SDLActivity {
             LinearLayout col = new LinearLayout(this);
             col.setOrientation(LinearLayout.VERTICAL);
             bootTitleView = new TextView(this);
-            bootTitleView.setText(R.string.boot_jit_title);
+            bootTitleView.setText(this instanceof Re3Activity
+                ? getString(R.string.boot_jit_title).replace("Evil 2", "Evil 3") : getString(R.string.boot_jit_title));
             bootTitleView.setTextColor(Color.WHITE);
             bootTitleView.setTextSize(14f);
             bootSubView = new TextView(this);

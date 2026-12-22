@@ -43,25 +43,12 @@
             android:configChanges="layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation"
             android:preferMinimalPostProcessing="true" />
         <activity
-            android:name="app.re3.recomp.Launcher"
-            android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
-            android:exported="true"
-            android:screenOrientation="fullUser"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|uiMode|density|fontScale"
-            android:windowSoftInputMode="adjustResize">
-        </activity>
-        <activity
-            android:name="app.re3.recomp.ModsActivity"
-            android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
-            android:exported="false"
-            android:screenOrientation="fullUser" />
-        <activity
-            android:name="app.re3.recomp.Re2Activity"
+            android:name=".Re3Activity"
             android:process=":game3"
             android:exported="false"
             android:launchMode="singleTask"
             android:screenOrientation="sensorLandscape"
-            android:theme="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen"
+            android:theme="@style/OrionGameTheme"
             android:configChanges="layoutDirection|locale|grammaticalGender|fontScale|fontWeightAdjustment|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation"
             android:preferMinimalPostProcessing="true" />
     </application>

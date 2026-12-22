@@ -112,10 +112,11 @@ rm -rf "$T"; mkdir -p "$T"
 tar --exclude=./work --exclude=./out --exclude=./android/app/src/main/jniLibs \
   --exclude='./build/android*' --exclude=./jit/target -cf - . | tar -xf - -C "$T"
 cp -a re3/overlay/. "$T/"
+sed -i 's/re2_config\.ini/re3_config.ini/g' "$T/android/native/android_main.c"
 (cd "$T/jit" && cargo build --release --target aarch64-linux-android --lib)
 (cd "$T" && W64_LAZY_JIT=1 sh tools/build_android_so.sh)
 cp "$T/android/app/src/main/jniLibs/arm64-v8a/libmain.so" android/app/src/main/jniLibs/arm64-v8a/libre3main.so
-"$NM" -D android/app/src/main/jniLibs/arm64-v8a/libre3main.so | grep -q Java_app_re3_recomp_ || { echo "ERROR: RE3 JNI symbols missing"; exit 1; }
+"$NM" -D android/app/src/main/jniLibs/arm64-v8a/libre3main.so | grep -q Java_ch_plum_re2recomp_Re2Activity_ || { echo "ERROR: RE3 JNI symbols missing"; exit 1; }
 
 echo "== 6/7 generate procedural launcher icons"
 if [ ! -f android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png ] || [ ! -f docs/icon_512.png ] || [ -n "$FORCE" ]; then

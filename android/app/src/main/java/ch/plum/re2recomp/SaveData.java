@@ -20,7 +20,7 @@ final class SaveData {
     static File dir(Activity a) {
         File[] media = a.getExternalMediaDirs();
         File d = media.length > 0 && media[0] != null ? new File(media[0], "saves")
-                : new File(Launcher.userDir(a), "steam_saves");
+                : new File(Launcher.re2User(a), "steam_saves");
         d.mkdirs();
         if (!new File(d, ".nomedia").exists()) migrate(a, d);
         return d;
@@ -35,7 +35,7 @@ final class SaveData {
                 if (dst.exists()) backup(to, dst);
                 Files.copy(f.toPath(), dst.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             }
-            File[] early = new File(Launcher.userDir(a), "steam_saves").listFiles(File::isFile);
+            File[] early = new File(Launcher.re2User(a), "steam_saves").listFiles(File::isFile);
             if (early != null) for (File f : early) {
                 File dst = new File(to, f.getName());
                 if (!dst.exists()) Files.copy(f.toPath(), dst.toPath());

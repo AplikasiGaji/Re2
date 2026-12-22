@@ -85,7 +85,16 @@ public class Launcher extends Activity {
     }
 
     /** Preferred import destination: mounted volume with the most free space (prefers SD card for 23.5 GB PAK). */
+    static String selected(android.content.Context c) {
+        return c.getSharedPreferences(PREFS, MODE_PRIVATE).getString("selected_game", "re2");
+    }
+
     static File bestImportDir(Activity a) {
+        File base = baseImportDir(a);
+        return selected(a).equals("re2") ? base : GameSlots.folder(a, "re3");
+    }
+
+    static File baseImportDir(Activity a) {
         List<File> dirs = allImportDirs(a);
         File best = dirs.get(0);
         long bestFree = GameImporter.freeBytes(best);
@@ -110,20 +119,25 @@ public class Launcher extends Activity {
 
     /** Locates installed game data across internal storage, removable SD card, and OBB dirs. */
     static File gameDir(Activity a) {
+        return selected(a).equals("re2") ? re2Dir(a) : GameSlots.folder(a, "re3");
+    }
+
+    static File re2Dir(Activity a) {
         for (File d : allImportDirs(a)) {
             if (GameImporter.installed(d)) return d;
         }
         for (File o : allObbDirs(a)) {
             if (GameImporter.installed(o)) return o;
         }
-        return bestImportDir(a);
+        return baseImportDir(a);
     }
 
     /** Accessible save directory in Android/media/<pkg>/saves with .nomedia (falls back to userDir/steam_saves). */
     @SuppressWarnings("deprecation")
-    static File saveDir(Activity a) { return SaveData.dir(a); }
+    static File saveDir(Activity a) { return GameSlots.saves(a, selected(a)); }
 
-    static File userDir(Activity a) { return new File(a.getExternalFilesDir(null), "user"); }
+    static File userDir(Activity a) { return GameSlots.user(a, selected(a)); }
+    static File re2User(Activity a) { return new File(a.getExternalFilesDir(null), "user"); }
     static File jitCacheDir(Activity a) { return new File(userDir(a), "jit_cache"); }
 
     private int dp(int v) { return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()); }
@@ -431,6 +445,7 @@ public class Launcher extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        GameImporter.MAIN_EXE = selected(this) + ".exe";
         if (!isTaskRoot() && Intent.ACTION_MAIN.equals(getIntent().getAction())
                 && getIntent().hasCategory(Intent.CATEGORY_LAUNCHER)) {
             finish();
@@ -449,7 +464,8 @@ public class Launcher extends Activity {
         left.setOrientation(LinearLayout.VERTICAL);
         left.setGravity(android.view.Gravity.CENTER_VERTICAL);
 
-        TextView title = Orion.text(this, getString(R.string.app_name), 34, Orion.AMBER, true);
+        TextView title = Orion.text(this, getString(R.string.app_name).replace("Evil 2",
+                selected(this).equals("re3") ? "Evil 3" : "Evil 2"), 34, Orion.AMBER, true);
         left.addView(title);
 
         TextView sub = Orion.text(this, getString((!BuildConfig.LAZY_JIT || Re2Activity.hasBundledAot(this)) ? R.string.subtitle_aot : R.string.subtitle_lazy, BuildConfig.VERSION_NAME), 13, Orion.INK_SOFT, false);
@@ -487,9 +503,6 @@ public class Launcher extends Activity {
         imports.addView(packBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         imports.addView(cancelBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         left.addView(imports, Orion.stack(this, 10));
-
-        left.addView(Orion.button(this, "Resident Evil 3", false,
-                () -> startActivity(new Intent(this, app.re3.recomp.Launcher.class))), Orion.stack(this, 14));
 
         helpView = Orion.text(this, "", 11, Orion.INK_FAINT, false);
         helpView.setLineSpacing(0, 1.15f);
@@ -569,7 +582,7 @@ public class Launcher extends Activity {
             });
             updateJitCacheButton();
         }
-        TextView modsBtn = settingRow(tools, () -> startActivity(new Intent(this, ModsActivity.class)));
+        TextView modsBtn = settingRow(tools, () -> startActivity(new Intent(this, ModsActivity.class).putExtra("game", selected(this))));
         modsBtn.setText(R.string.btn_mods);
         copyLogBtn = settingRow(tools, this::copyRuntimeLog);
         copyLogBtn.setText(R.string.btn_copy_log);
@@ -610,6 +623,15 @@ public class Launcher extends Activity {
             snow.invalidate();
         });
         tools.addView(sr[0].view);
+        left.addView(Orion.segmented(this, new String[] { "Resident Evil 2", "Resident Evil 3" },
+                selected(this).equals("re3") ? 1 : 0, i -> {
+                    if (importer != null) { status.setText("Tunggu impor selesai dulu"); return; }
+                    getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                            .putString("selected_game", i == 1 ? "re3" : "re2").apply();
+                    recreate();
+                }), 0, Orion.stack(this, 0));
+        namesFollowGame(status);
+        namesFollowGame(helpView);
         setContentView(root);
         refresh();
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
@@ -619,6 +641,24 @@ public class Launcher extends Activity {
         if (getIntent().getBooleanExtra("autostart", false) && GameImporter.installed(gameDir(this))) {
             startGame();
         }
+    }
+
+    /** The shared texts are written for RE2; reword them while RE3 is selected. */
+    private void namesFollowGame(TextView v) {
+        if (!selected(this).equals("re3")) return;
+        v.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) {
+                String old = s.toString(), now = re3Names(old);
+                if (!now.equals(old)) v.setText(now);
+            }
+            @Override public void afterTextChanged(android.text.Editable e) { }
+        });
+        v.setText(re3Names(v.getText().toString()));
+    }
+
+    private static String re3Names(String s) {
+        return s.replace("re2.exe", "re3.exe").replace("Evil 2", "Evil 3").replace("RE:2", "RE:3");
     }
 
     @Override protected void onResume() {
@@ -778,7 +818,7 @@ public class Launcher extends Activity {
 
     private void startGame() {
         SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
-        Intent i = new Intent(this, Re2Activity.class);
+        Intent i = new Intent(this, selected(this).equals("re3") ? Re3Activity.class : Re2Activity.class);
         i.putExtra("game_dir", gameDir(this).getAbsolutePath());
         i.putExtra("user_dir", userDir(this).getAbsolutePath());
         i.putExtra("save_dir", saveDir(this).getAbsolutePath());
@@ -822,7 +862,7 @@ public class Launcher extends Activity {
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
         if (req == SaveData.PICK) {
-            if (res == RESULT_OK && data != null) SaveData.importFrom(this, data, status::setText);
+            if (res == RESULT_OK && data != null) SaveData.importFrom(this, data, selected(this), status::setText);
             return;
         }
         if (req == EXPORT_LOG && res == RESULT_OK && data != null && data.getData() != null) {

@@ -34,7 +34,7 @@ final class GameSlots {
 
     /** The mod journal names PAKs by full path; without this the moved PAKs could not be restored. */
     private static void moveJournal(Activity a, File from, File to) {
-        File journal = new File(Launcher.userDir(a), "mods/invalidated.json");
+        File journal = new File(Launcher.re2User(a), "mods/invalidated.json");
         if (!journal.isFile()) return;
         try {
             org.json.JSONArray all = new org.json.JSONArray(new String(
@@ -55,17 +55,17 @@ final class GameSlots {
 
     /** Game files: an existing folder on any volume, else a new one on the volume with most space. */
     static File folder(Activity a, String game) {
-        if (re2(game)) return Launcher.gameDir(a);
+        if (re2(game)) return Launcher.re2Dir(a);
         for (File base : Launcher.allImportDirs(a)) {
             File d = new File(base, game);
             if (d.isDirectory()) return d;
         }
-        return new File(Launcher.bestImportDir(a), game);
+        return new File(Launcher.baseImportDir(a), game);
     }
 
     /** Mod library, load order, overlay and Steam ID. */
     static File user(Activity a, String game) {
-        return re2(game) ? Launcher.userDir(a) : new File(Launcher.userDir(a), "games/" + game);
+        return re2(game) ? Launcher.re2User(a) : new File(Launcher.re2User(a), "games/" + game);
     }
 
     static File saves(Activity a, String game) {
