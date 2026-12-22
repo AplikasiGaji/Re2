@@ -162,6 +162,9 @@ final class ModManager {
     // ------------------------------------------------------------------ import
 
     /** Imports a mod archive (ZIP). Every variant in it becomes a mod of its own, added disabled. */
+    /** Loose-file tree of this game, set by the caller for games other than RE2. */
+    String natives = "natives/x64/";
+
     ImportResult importZip(ContentResolver cr, Uri uri, String displayName) throws IOException {
         synchronized (LOCK) {
             List<String> names = new ArrayList<>();
@@ -177,6 +180,7 @@ final class ModManager {
                 }
             }
             if (names.isEmpty()) throw new ModError(R.string.mods_err_not_zip);
+            ModCore.natives = natives;
             Staging st = new Staging(names);
             try {
                 try (InputStream in = cr.openInputStream(uri)) {
@@ -205,6 +209,7 @@ final class ModManager {
             listTree(cr, tree, DocumentsContract.getTreeDocumentId(tree), "", docs, 0);
             List<String> names = new ArrayList<>();
             for (String[] d : docs) names.add(d[1]);
+            ModCore.natives = natives;
             Staging st = new Staging(names);
             try {
                 for (String[] d : docs) {

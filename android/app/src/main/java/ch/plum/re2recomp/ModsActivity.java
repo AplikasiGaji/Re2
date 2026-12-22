@@ -42,7 +42,11 @@ public class ModsActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        mods = new ModManager(Launcher.userDir(this), Launcher.gameDir(this));
+        String game = getIntent().getStringExtra("game");
+        boolean re3 = "re3".equals(game);
+        mods = new ModManager(GameSlots.user(this, game), GameSlots.folder(this, game));
+        if (re3) mods.natives = "natives/stm/";
+        setTitle(re3 ? "Mod RE3" : "Mod RE2");
 
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);

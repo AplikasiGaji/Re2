@@ -40,8 +40,11 @@ final class ModCore {
     }
 
     /** Payload, relative to a mod root: DX11 (non-RT) loose files, or a PAK lying directly in the root. */
+    /** The loose-file tree of the game being modded: RE2 DX11 uses natives/x64, RE3 natives/stm. */
+    static String natives = "natives/x64/";
+
     static boolean isPayloadPath(String rel) {
-        if (rel.startsWith("natives/x64/")) return true;
+        if (rel.startsWith(natives)) return true;
         return rel.indexOf('/') < 0 && rel.endsWith(".pak");
     }
 
@@ -66,7 +69,7 @@ final class ModCore {
         java.util.TreeSet<String> out = new java.util.TreeSet<>();
         for (String f : cleaned) {
             if (isUnsupported(f)) continue;
-            int at = ("/" + f).indexOf("/natives/x64/");
+            int at = ("/" + f).indexOf("/" + natives);
             if (at >= 0) out.add(at == 0 ? "" : f.substring(0, at - 1));
             else if (f.endsWith(".pak") && ("/" + f).indexOf("/natives/") < 0)
                 out.add(f.substring(0, Math.max(0, f.lastIndexOf('/'))));

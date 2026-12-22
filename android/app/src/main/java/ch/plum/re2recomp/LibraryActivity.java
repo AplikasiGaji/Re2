@@ -74,10 +74,7 @@ public class LibraryActivity extends Activity {
         list.addView(Orion.button(this, "+ Tambah game", false, this::addGame));
     }
 
-    private File folder(String id) {
-        if (id.equals("re2")) return Launcher.gameDir(this);
-        return new File(Launcher.bestImportDir(this), id);
-    }
+    private File folder(String id) { return GameSlots.folder(this, id); }
 
     private void card(String id, String name, String desc, int customIndex) {
         boolean re2 = id.equals("re2");
@@ -93,6 +90,13 @@ public class LibraryActivity extends Activity {
                     importing = id;
                     startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), PICK);
                 }));
+        if (id.equals("re3")) {
+            list.addView(Orion.button(this, "Menu mod RE3", false, () -> {
+                if (!new File(folder(id), "re_chunk_000.pak").isFile()) status.setText("Impor folder game RE3 dulu");
+                else startActivity(new Intent(this, ModsActivity.class).putExtra("game", id));
+            }));
+            list.addView(Orion.button(this, "Impor save RE3", false, () -> SaveData.pick(this)));
+        }
         if (customIndex >= 0) list.addView(Orion.button(this, "Hapus dari daftar (file tetap ada)", false, () -> {
             JSONArray c = custom();
             c.remove(customIndex);
@@ -127,6 +131,10 @@ public class LibraryActivity extends Activity {
     }
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
+        if (req == SaveData.PICK) {
+            if (res == RESULT_OK && data != null) SaveData.importFrom(this, data, "re3", status::setText);
+            return;
+        }
         if (req != PICK || res != RESULT_OK || data == null || importing == null) return;
         Uri tree = data.getData();
         File dest = folder(importing);
