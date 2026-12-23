@@ -67,9 +67,9 @@ jobs:
       - name: Upload Lazy JIT APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: resident-evil-2and3-native-apk
+          name: re-native-apk
           path: |
-            out/ResidentEvil2and3-Native-Lazy-*.apk
+            out/RE-NATIVE-Lazy-*.apk
             out/SHA256SUMS.txt
           retention-days: 30
 
@@ -83,6 +83,6 @@ jobs:
             exit 1
           fi
           TAG="build-$((100 + GITHUB_RUN_NUMBER))"
-          gh release create "$TAG" out/ResidentEvil2and3-Native-Lazy-*.apk out/SHA256SUMS.txt \
-            --target "$GITHUB_SHA" --latest --title "Resident Evil 2&3 Native ($TAG)" \
+          gh release create "$TAG" out/RE-NATIVE-Lazy-*.apk out/SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --latest --title "RE NATIVE ($TAG)" \
             --notes "Lazy JIT APK, no game files included."
