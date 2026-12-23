@@ -1,7 +1,7 @@
 #!/bin/sh
 # One-shot Dual-Mode Android APK build for Resident Evil 2 / Biohazard RE:2 (arm64-v8a):
-#   tools/build.sh --lazy                                  -> out/ResidentEvil2-Android-Lazy-<ver>.apk
-#   tools/build.sh --aot <game dir | ZIP | re2.exe> [opts] -> out/ResidentEvil2-Android-AOT-<ver>.apk
+#   tools/build.sh --lazy                                  -> out/ResidentEvil2and3-Native-Lazy-<ver>.apk
+#   tools/build.sh --aot <game dir | ZIP | re2.exe> [opts] -> out/ResidentEvil2and3-Native-AOT-<ver>.apk
 set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
@@ -110,10 +110,7 @@ echo "== 5b/7 build the RE3 engine (same sources, -DW64_GAME_RE3) as libre3main.
 W64_LAZY_JIT=1 W64_GAME_RE3=1 sh tools/build_android_so.sh
 "$NM" -D android/app/src/main/jniLibs/arm64-v8a/libre3main.so | grep -q Java_ch_plum_re2recomp_Re2Activity_ || { echo "ERROR: RE3 JNI symbols missing"; exit 1; }
 
-echo "== 6/7 generate procedural launcher icons"
-if [ ! -f android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png ] || [ ! -f docs/icon_512.png ] || [ -n "$FORCE" ]; then
-  python3 tools/make_icon.py android/app/src/main/res
-fi
+echo "== 6/7 launcher icons: committed in android/app/src/main/res"
 
 echo "== 7/7 build, 16-KiB zipalign & v2+v3 sign APK (no v4 .idsig)"
 if [ -z "$RE2_KEYSTORE" ]; then
@@ -134,9 +131,9 @@ mkdir -p out
 RAW="android/app/build/outputs/apk/release/app-release.apk"
 ALIGNED="$ROOT/work/re2-aligned.apk"
 if [ "$MODE" = "aot" ]; then
-  OUT="out/ResidentEvil2-Android-AOT-$VER.apk"
+  OUT="out/ResidentEvil2and3-Native-AOT-$VER.apk"
 else
-  OUT="out/ResidentEvil2-Android-Lazy-$VER.apk"
+  OUT="out/ResidentEvil2and3-Native-Lazy-$VER.apk"
 fi
 "$BT/zipalign" -f -P 16 4 "$RAW" "$ALIGNED"
 "$BT/apksigner" sign --ks "$RE2_KEYSTORE" --ks-pass "pass:$RE2_KEYSTORE_PASSWORD" \

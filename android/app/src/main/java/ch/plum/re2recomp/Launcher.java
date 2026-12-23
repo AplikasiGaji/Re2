@@ -465,8 +465,7 @@ public class Launcher extends Activity {
         left.setOrientation(LinearLayout.VERTICAL);
         left.setGravity(android.view.Gravity.CENTER_VERTICAL);
 
-        TextView title = Orion.text(this, getString(R.string.app_name).replace("Evil 2",
-                selected(this).equals("re3") ? "Evil 3" : "Evil 2"), 34, Orion.AMBER, true);
+        TextView title = Orion.text(this, getString(R.string.app_name), 34, Orion.AMBER, true);
         left.addView(title);
 
         TextView sub = Orion.text(this, getString((!BuildConfig.LAZY_JIT || Re2Activity.hasBundledAot(this)) ? R.string.subtitle_aot : R.string.subtitle_lazy, BuildConfig.VERSION_NAME), 13, Orion.INK_SOFT, false);
@@ -668,7 +667,7 @@ public class Launcher extends Activity {
     }
 
     private static String re3Names(String s) {
-        return s.replace("re2.exe", "re3.exe").replace("Evil 2", "Evil 3").replace("RE:2", "RE:3");
+        return s.replace("re2.exe", "re3.exe").replaceAll("Evil 2(?!&)", "Evil 3").replace("RE:2", "RE:3");
     }
 
     @Override protected void onResume() {
