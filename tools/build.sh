@@ -1,7 +1,7 @@
 #!/bin/sh
 # One-shot Dual-Mode Android APK build for Resident Evil 2 / Biohazard RE:2 (arm64-v8a):
-#   tools/build.sh --lazy                                  -> out/ResidentEvil2and3-Native-Lazy-<ver>.apk
-#   tools/build.sh --aot <game dir | ZIP | re2.exe> [opts] -> out/ResidentEvil2and3-Native-AOT-<ver>.apk
+#   tools/build.sh --lazy                                  -> out/RE-NATIVE-Lazy-<ver>.apk
+#   tools/build.sh --aot <game dir | ZIP | re2.exe> [opts] -> out/RE-NATIVE-AOT-<ver>.apk
 set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
@@ -135,9 +135,9 @@ mkdir -p out
 RAW="android/app/build/outputs/apk/release/app-release.apk"
 ALIGNED="$ROOT/work/re2-aligned.apk"
 if [ "$MODE" = "aot" ]; then
-  OUT="out/ResidentEvil2and3-Native-AOT-$VER.apk"
+  OUT="out/RE-NATIVE-AOT-$VER.apk"
 else
-  OUT="out/ResidentEvil2and3-Native-Lazy-$VER.apk"
+  OUT="out/RE-NATIVE-Lazy-$VER.apk"
 fi
 "$BT/zipalign" -f -P 16 4 "$RAW" "$ALIGNED"
 "$BT/apksigner" sign --ks "$RE2_KEYSTORE" --ks-pass "pass:$RE2_KEYSTORE_PASSWORD" \
