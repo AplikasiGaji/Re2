@@ -130,4 +130,17 @@
     <string name="perf_mode">Leistungsmodus</string>
     <string name="perf_mode_sub">Kein FPS-Limit, niedrige Grafik mit FSR Leistung, alle CPU-Kerne. Unschärfer und wärmer.</string>
     <string name="o_perf_detail">Hebt das FPS-Limit sofort auf. Niedrige Grafik und FSR gelten nach dem Neustart des Spiels.</string>
+    <string name="home_settings">Einstellungen und Import</string>
+    <string name="home_mods">Mods</string>
+    <string name="home_ready">Spielbereit</string>
+    <string name="home_missing">Spieldaten nicht gefunden</string>
+    <string name="home_play">▶  Spielen</string>
+    <string name="home_import">Spieldaten importieren</string>
+    <string name="home_net_off">Online-Trailer: Aus</string>
+    <string name="home_net_wifi">Online-Trailer: WLAN</string>
+    <string name="home_net_any">Online-Trailer: WLAN + Daten</string>
+    <string name="home_sound_on">Ton: An</string>
+    <string name="home_sound_off">Ton: Aus</string>
+    <string name="home_trailer_offline">Der Trailer braucht eine erlaubte Verbindung</string>
+    <string name="home_hint">Steuerkreuz: bewegen   A: wählen   L1/R1: Spiel   Y: Ton   X: Einstellungen</string>
 </resources>

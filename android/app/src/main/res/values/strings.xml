@@ -130,4 +130,17 @@
     <string name="perf_mode">Performance mode</string>
     <string name="perf_mode_sub">No FPS limit, low graphics with FSR Performance, all CPU cores. Blurrier and hotter.</string>
     <string name="o_perf_detail">Unlocks the frame rate now. Low graphics and FSR apply after restarting the game.</string>
+    <string name="home_settings">Settings &amp; import</string>
+    <string name="home_mods">Mods</string>
+    <string name="home_ready">Ready to play</string>
+    <string name="home_missing">Game data not found</string>
+    <string name="home_play">▶  Play</string>
+    <string name="home_import">Import game data</string>
+    <string name="home_net_off">Online trailer: Off</string>
+    <string name="home_net_wifi">Online trailer: Wi-Fi</string>
+    <string name="home_net_any">Online trailer: Wi-Fi + data</string>
+    <string name="home_sound_on">Sound: On</string>
+    <string name="home_sound_off">Sound: Off</string>
+    <string name="home_trailer_offline">Trailer needs a connection allowed by the Online trailer setting</string>
+    <string name="home_hint">D-pad: move   A: select   L1/R1: game   Y: sound   X: settings</string>
 </resources>

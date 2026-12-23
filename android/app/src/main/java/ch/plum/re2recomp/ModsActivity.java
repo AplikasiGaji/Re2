@@ -42,6 +42,7 @@ public class ModsActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        GamepadFocus.attach(this);
         mods = new ModManager(Launcher.userDir(this), Launcher.gameDir(this));
 
         LinearLayout col = new LinearLayout(this);

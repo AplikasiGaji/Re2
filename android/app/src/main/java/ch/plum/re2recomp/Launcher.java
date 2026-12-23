@@ -665,6 +665,8 @@ public class Launcher extends Activity {
         if (getIntent().getBooleanExtra("autostart", false) && GameImporter.installed(gameDir(this))) {
             startGame();
         }
+        getIntent().removeExtra("autostart");   // a later recreate() must not start the game again
+        GamepadFocus.attach(this);
     }
 
     /** The shared texts are written for RE2; reword them for RE3 and RE7. */
