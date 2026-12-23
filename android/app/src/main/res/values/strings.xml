@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Resident Evil 2&amp;3 Native</string>
+    <string name="app_name">RE NATIVE</string>
     <string name="subtitle_lazy">Clean-Room Lazy JIT for Android (v%1$s)</string>
     <string name="subtitle_aot">ARM64 AOT + Lazy JIT Fallback for Android (v%1$s)</string>
     <string name="btn_play">Play</string>
@@ -128,5 +128,5 @@
     <string name="mods_locked_paks">%1$d game PAK(s) are encrypted; loose files may not override their contents.</string>
     <string name="mods_no_match">Warning: nothing in these mods matches the game’s files, so they may have no effect: %1$s</string>
     <string name="perf_mode">Performance mode</string>
-    <string name="perf_mode_sub">All CPU cores and interlaced rendering. Runs hotter.</string>
+    <string name="perf_mode_sub">No FPS limit, highest refresh rate, all CPU cores, interlaced rendering. Runs hotter.</string>
 </resources>
