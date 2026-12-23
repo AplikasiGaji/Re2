@@ -16,7 +16,7 @@ permissions:
 jobs:
   build-lazy-apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -53,7 +53,7 @@ jobs:
 
       - name: Remove the old RE3 launcher if still in the repo
         run: |
-          rm -rf android/app/src/main/java/app/re3 android/app/src/main/assets/bundled_saves re3/overlay/android
+          rm -rf android/app/src/main/java/app/re3 android/app/src/main/assets/bundled_saves re3/overlay/android android/app/src/main/res/mipmpa-mdpi
           rm -f android/app/src/main/res/values*/re3_strings.xml android/app/src/main/java/ch/plum/re2recomp/{LibraryActivity,Re3Import}.java
 
       - name: Build clean-room Lazy JIT APK
@@ -67,9 +67,9 @@ jobs:
       - name: Upload Lazy JIT APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: resident-evil-2-android-lazy-apk
+          name: resident-evil-2and3-native-apk
           path: |
-            out/ResidentEvil2-Android-Lazy-*.apk
+            out/ResidentEvil2and3-Native-Lazy-*.apk
             out/SHA256SUMS.txt
           retention-days: 30
 
@@ -83,6 +83,6 @@ jobs:
             exit 1
           fi
           TAG="build-$((100 + GITHUB_RUN_NUMBER))"
-          gh release create "$TAG" out/ResidentEvil2-Android-Lazy-*.apk out/SHA256SUMS.txt \
-            --target "$GITHUB_SHA" --latest --title "Resident Evil 2 Android ($TAG)" \
+          gh release create "$TAG" out/ResidentEvil2and3-Native-Lazy-*.apk out/SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --latest --title "Resident Evil 2&3 Native ($TAG)" \
             --notes "Lazy JIT APK, no game files included."
