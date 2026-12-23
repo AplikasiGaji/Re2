@@ -244,6 +244,8 @@ public class Re2Activity extends SDLActivity {
             nativeSetenv("W64_MAX_CPUS", String.valueOf(Runtime.getRuntime().availableProcessors()));
             nativeSetenv("HP_RE2_INTERLACED", "1");
             nativeSetenv("W64_PERF", "1");
+            nativeSetenv("W64_GFX_PRESET", "low");
+            nativeSetenv("HP_RE2_FSR", "4");           // FidelityFX "Performance": renders at half width and height
         }
         android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
         /* Most 120 Hz OLED panels reject 30 Hz and fall back to 120 Hz; request 60 Hz (exact 2x divider) for 30 FPS. */
@@ -427,6 +429,19 @@ public class Re2Activity extends SDLActivity {
             for (android.view.Display.Mode m : getWindowManager().getDefaultDisplay().getSupportedModes())
                 max = Math.max(max, m.getRefreshRate());
         return max;
+    }
+
+    boolean perfMode() { return perfMode; }
+
+    /** The in-game switch: frame limit and refresh rate change now, the graphics at the next start. */
+    void setPerfMode(boolean on) {
+        perfMode = on;
+        gamePrefs.edit().putBoolean(Launcher.PREF_PERF, on).remove(PREF_LIVE_FPS).apply();
+        int fps = fpsLimit();
+        try { nativeSetFpsLimit(fps); } catch (Throwable ignored) { }
+        android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
+        lp.preferredRefreshRate = refreshFor(fps);
+        getWindow().setAttributes(lp);
     }
 
     /** 0 is no limit. */

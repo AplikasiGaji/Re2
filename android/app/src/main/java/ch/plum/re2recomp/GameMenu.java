@@ -175,6 +175,7 @@ final class GameMenu extends FrameLayout {
         int pi = ColorGrade.indexOf(preset);
         String colourValue = pi < 0 ? c.getString(R.string.o_off) : c.getString(ColorGrade.ALL[pi].labelRes) + " " + game.gradeStrength() + " %";
         int fps = game.fpsLimit();
+        perfSwitch(c, () -> postDelayed(() -> { if (page == Page.DISPLAY) open(Page.DISPLAY); }, 250));
         LinearLayout g = Orion.group(c, null);
         g.addView(Orion.row(c, c.getString(R.string.o_colour), null, colourValue, chevron(c), () -> open(Page.COLOUR)).view);
         g.addView(Orion.row(c, c.getString(R.string.o_frame_rate), null, fps > 0 ? fps + " FPS" : c.getString(R.string.o_no_limit), chevron(c), () -> open(Page.FRAMES)).view);
@@ -286,7 +287,15 @@ final class GameMenu extends FrameLayout {
 
     // ---- HUD --------------------------------------------------------------------------------------------------
 
+    private void perfSwitch(Context c, Runnable after) {
+        LinearLayout g = Orion.group(c, null);
+        g.addView(Orion.switchRow(c, c.getString(R.string.perf_mode), c.getString(R.string.o_perf_detail),
+                game.perfMode(), on -> { game.setPerfMode(on); if (after != null) after.run(); }).view);
+        add(g, 2);
+    }
+
     private void hud(Context c) {
+        perfSwitch(c, null);
         HudSettings s = game.hudSettings();
         PerformanceHud.Style[] styles = PerformanceHud.Style.values();
         String[] sl = new String[styles.length];

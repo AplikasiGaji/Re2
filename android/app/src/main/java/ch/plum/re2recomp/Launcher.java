@@ -226,8 +226,17 @@ public class Launcher extends Activity {
         return getString(R.string.fps_60);
     }
 
+    private Orion.Row perfRow;
+
+    /** The game runs in its own process and writes settings there: reload the file when it changed. */
+    @SuppressWarnings("deprecation")
+    @Override public SharedPreferences getSharedPreferences(String name, int mode) {
+        return super.getSharedPreferences(name, mode | MODE_MULTI_PROCESS);
+    }
+
     private void updateSettingButtons() {
         SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+        if (perfRow != null) perfRow.set(p.getBoolean(PREF_PERF, !isLowRamDevice()) ? "On" : "Off");
 
         String preset = p.getString(PREF_PRESET, defaultPreset());
         int pStr = R.string.preset_low;
@@ -542,15 +551,14 @@ public class Launcher extends Activity {
             p.edit().putInt(PREF_FPS, next).remove(Re2Activity.PREF_LIVE_FPS).apply();
             updateSettingButtons();
         });
-        Orion.Row[] perf = new Orion.Row[1];
-        perf[0] = Orion.row(this, getString(R.string.perf_mode), getString(R.string.perf_mode_sub),
+        perfRow = Orion.row(this, getString(R.string.perf_mode), getString(R.string.perf_mode_sub),
                 getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(PREF_PERF, !isLowRamDevice()) ? "On" : "Off", null, () -> {
             SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
             boolean on = !p.getBoolean(PREF_PERF, !isLowRamDevice());
             p.edit().putBoolean(PREF_PERF, on).remove(Re2Activity.PREF_LIVE_FPS).apply();
-            perf[0].set(on ? "On" : "Off");
+            perfRow.set(on ? "On" : "Off");
         });
-        gfx.addView(perf[0].view);
+        gfx.addView(perfRow.view);
         right.addView(gfx, Orion.stack(this, 0));
 
         LinearLayout vk = Orion.group(this, getString(R.string.o_group_driver));
