@@ -1,0 +1,88 @@
+# Clean-room Lazy JIT ARM64 Android APK builder (ZERO copyrighted game files, ZERO secrets).
+name: Build Lazy JIT APK (Clean-Room)
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 'Also publish/update a GitHub Release tag with the clean-room Lazy APK'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  build-lazy-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run clean-tree audit (zero copyrighted game bytes)
+        run: python3 tools/audit_clean_tree.py
+
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /usr/local/share/boost
+          df -h
+
+      - name: Restore signing key (same key every build, so updates install)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::warning::Signing secrets missing: temporary key, no release will be published"
+            exit 0
+          fi
+          # the build runs in Docker, which only sees the repo (mounted at /w); work/ is never committed
+          mkdir -p work
+          echo "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > work/release.keystore
+          # fail now, not after 15 minutes, if a secret is wrong
+          keytool -list -keystore work/release.keystore -storepass "$KEYSTORE_PASSWORD" -alias re2recomp >/dev/null \
+            || { echo "::error::KEYSTORE_BASE64 or KEYSTORE_PASSWORD is wrong"; exit 1; }
+          {
+            echo "RE2_KEYSTORE=/w/work/release.keystore"
+            echo "RE2_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD"
+            echo "RE2_KEY_ALIAS=re2recomp"
+            echo "RE2_KEY_PASSWORD=$KEYSTORE_PASSWORD"
+          } >> "$GITHUB_ENV"
+
+      - name: Remove the old RE3 launcher if still in the repo
+        run: |
+          rm -rf android/app/src/main/java/app/re3 android/app/src/main/assets/bundled_saves re3/overlay/android android/app/src/main/res/mipmpa-mdpi
+          rm -f android/app/src/main/res/values*/re3_strings.xml android/app/src/main/java/ch/plum/re2recomp/{LibraryActivity,Re3Import}.java
+
+      - name: Build clean-room Lazy JIT APK
+        run: |
+          export RE2_VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))
+          chmod +x build.sh tools/build.sh tools/build_android_so.sh tools/fetch_deps.sh
+          ./build.sh --lazy
+          ls -lh out/*.apk out/SHA256SUMS.txt
+          cat out/SHA256SUMS.txt
+
+      - name: Upload Lazy JIT APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: resident-evil-2and3-native-apk
+          path: |
+            out/ResidentEvil2and3-Native-Lazy-*.apk
+            out/SHA256SUMS.txt
+          retention-days: 30
+
+      - name: Publish Clean-Room Lazy JIT Release
+        if: github.event.inputs.publish_release == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -z "$RE2_KEYSTORE" ]; then
+            echo "::error::Add the KEYSTORE_BASE64 and KEYSTORE_PASSWORD secrets before publishing"
+            exit 1
+          fi
+          TAG="build-$((100 + GITHUB_RUN_NUMBER))"
+          gh release create "$TAG" out/ResidentEvil2and3-Native-Lazy-*.apk out/SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --latest --title "Resident Evil 2&3 Native ($TAG)" \
+            --notes "Lazy JIT APK, no game files included."
