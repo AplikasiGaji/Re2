@@ -128,5 +128,6 @@
     <string name="mods_locked_paks">%1$d Spiel-PAK(s) sind verschlüsselt; lose Dateien überschreiben deren Inhalt eventuell nicht.</string>
     <string name="mods_no_match">Achtung: Nichts in diesen Mods passt zu den Spieldateien, sie wirken eventuell nicht: %1$s</string>
     <string name="perf_mode">Leistungsmodus</string>
-    <string name="perf_mode_sub">Kein FPS-Limit, höchste Bildrate des Displays, alle CPU-Kerne, Interlaced-Rendering. Wird wärmer.</string>
+    <string name="perf_mode_sub">Kein FPS-Limit, niedrige Grafik mit FSR Leistung, alle CPU-Kerne. Unschärfer und wärmer.</string>
+    <string name="o_perf_detail">Hebt das FPS-Limit sofort auf. Niedrige Grafik und FSR gelten nach dem Neustart des Spiels.</string>
 </resources>
