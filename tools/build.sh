@@ -110,6 +110,10 @@ echo "== 5b/7 build the RE3 engine (same sources, -DW64_GAME_RE3) as libre3main.
 W64_LAZY_JIT=1 W64_GAME_RE3=1 sh tools/build_android_so.sh
 "$NM" -D android/app/src/main/jniLibs/arm64-v8a/libre3main.so | grep -q Java_ch_plum_re2recomp_Re2Activity_ || { echo "ERROR: RE3 JNI symbols missing"; exit 1; }
 
+echo "== 5c/7 build the RE7 engine (same sources, -DW64_GAME_RE7) as libre7main.so"
+W64_LAZY_JIT=1 W64_GAME_RE7=1 sh tools/build_android_so.sh
+"$NM" -D android/app/src/main/jniLibs/arm64-v8a/libre7main.so | grep -q Java_ch_plum_re2recomp_Re2Activity_ || { echo "ERROR: RE7 JNI symbols missing"; exit 1; }
+
 echo "== 6/7 launcher icons: committed in android/app/src/main/res"
 
 echo "== 7/7 build, 16-KiB zipalign & v2+v3 sign APK (no v4 .idsig)"

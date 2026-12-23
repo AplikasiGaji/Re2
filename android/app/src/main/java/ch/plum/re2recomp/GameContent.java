@@ -37,8 +37,17 @@ final class GameContent {
         DLC_RE3.put(1348140, "All In-game Rewards Unlock");
     }
 
+    /** Steam AppID -> title of every RE7 DLC that ships files. */
+    static final Map<Integer, String> DLC_RE7 = new LinkedHashMap<>();
+    static {
+        DLC_RE7.put(529930, "Banned Footage Vol.1");
+        DLC_RE7.put(530610, "Banned Footage Vol.2");
+        DLC_RE7.put(530611, "End of Zoe");
+    }
+
     /** The DLC table of the game in this folder, told apart by its exe. */
     static Map<Integer, String> dlc(File game) {
+        if (childCI(game, "re7.exe") != null) return DLC_RE7;
         return childCI(game, "re3.exe") != null ? DLC_RE3 : DLC;
     }
 

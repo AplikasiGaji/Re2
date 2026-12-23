@@ -86,13 +86,20 @@ public class Launcher extends Activity {
     }
 
     /** Preferred import destination: mounted volume with the most free space (prefers SD card for 23.5 GB PAK). */
+    private static final String[] GAMES = { "re2", "re3", "re7" };
+
+    private static Class<?> activityFor(String game) {
+        if (game.equals("re7")) return Re7Activity.class;
+        return game.equals("re3") ? Re3Activity.class : Re2Activity.class;
+    }
+
     static String selected(android.content.Context c) {
         return c.getSharedPreferences(PREFS, MODE_PRIVATE).getString("selected_game", "re2");
     }
 
     static File bestImportDir(Activity a) {
         File base = baseImportDir(a);
-        return selected(a).equals("re2") ? base : GameSlots.folder(a, "re3");
+        return selected(a).equals("re2") ? base : GameSlots.folder(a, selected(a));
     }
 
     static File baseImportDir(Activity a) {
@@ -120,7 +127,7 @@ public class Launcher extends Activity {
 
     /** Locates installed game data across internal storage, removable SD card, and OBB dirs. */
     static File gameDir(Activity a) {
-        return selected(a).equals("re2") ? re2Dir(a) : GameSlots.folder(a, "re3");
+        return selected(a).equals("re2") ? re2Dir(a) : GameSlots.folder(a, selected(a));
     }
 
     static File re2Dir(Activity a) {
@@ -632,11 +639,11 @@ public class Launcher extends Activity {
             snow.invalidate();
         });
         tools.addView(sr[0].view);
-        left.addView(Orion.segmented(this, new String[] { "Resident Evil 2", "Resident Evil 3" },
-                selected(this).equals("re3") ? 1 : 0, i -> {
+        left.addView(Orion.segmented(this, new String[] { "RE 2", "RE 3", "RE 7" },
+                java.util.Arrays.asList(GAMES).indexOf(selected(this)), i -> {
                     if (importer != null) { status.setText("Tunggu impor selesai dulu"); return; }
                     getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                            .putString("selected_game", i == 1 ? "re3" : "re2").apply();
+                            .putString("selected_game", GAMES[i]).apply();
                     recreate();
                 }), 0, Orion.stack(this, 0));
         namesFollowGame(status);
@@ -652,22 +659,23 @@ public class Launcher extends Activity {
         }
     }
 
-    /** The shared texts are written for RE2; reword them while RE3 is selected. */
+    /** The shared texts are written for RE2; reword them for RE3 and RE7. */
     private void namesFollowGame(TextView v) {
-        if (!selected(this).equals("re3")) return;
+        if (selected(this).equals("re2")) return;
         v.addTextChangedListener(new android.text.TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) {
-                String old = s.toString(), now = re3Names(old);
+                String old = s.toString(), now = gameNames(old, selected(Launcher.this));
                 if (!now.equals(old)) v.setText(now);
             }
             @Override public void afterTextChanged(android.text.Editable e) { }
         });
-        v.setText(re3Names(v.getText().toString()));
+        v.setText(gameNames(v.getText().toString(), selected(this)));
     }
 
-    private static String re3Names(String s) {
-        return s.replace("re2.exe", "re3.exe").replaceAll("Evil 2(?!&)", "Evil 3").replace("RE:2", "RE:3");
+    private static String gameNames(String s, String game) {
+        String n = game.substring(2);
+        return s.replace("re2.exe", game + ".exe").replaceAll("Evil 2(?!&)", "Evil " + n).replace("RE:2", "RE:" + n);
     }
 
     @Override protected void onResume() {
@@ -827,7 +835,7 @@ public class Launcher extends Activity {
 
     private void startGame() {
         SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
-        Intent i = new Intent(this, selected(this).equals("re3") ? Re3Activity.class : Re2Activity.class);
+        Intent i = new Intent(this, activityFor(selected(this)));
         i.putExtra("game_dir", gameDir(this).getAbsolutePath());
         i.putExtra("user_dir", userDir(this).getAbsolutePath());
         i.putExtra("save_dir", saveDir(this).getAbsolutePath());

@@ -44,6 +44,11 @@ endif()
 set_target_properties(main PROPERTIES LINKER_LANGUAGE CXX)
 
 # Same sources, other game: see runtime/include/game_id.h. Set both ways so a stale cache cannot leak it.
+option(W64_GAME_RE7 "Build the Resident Evil 7 library (libre7main.so)" OFF)
+if(W64_GAME_RE7)
+  target_compile_definitions(main PRIVATE W64_GAME_RE7=1)
+  set_target_properties(main PROPERTIES OUTPUT_NAME re7main)
+endif()
 option(W64_GAME_RE3 "Build the Resident Evil 3 library (libre3main.so)" OFF)
 if(W64_GAME_RE3)
   target_compile_definitions(main PRIVATE W64_GAME_RE3=1)
