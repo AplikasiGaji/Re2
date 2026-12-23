@@ -19,10 +19,13 @@ public class ModCoreTest {
         // payload: DX11 loose files and PAKs in the mod root
         eq(ModCore.isPayloadPath("natives/x64/a.tex.10"), true);
         eq(ModCore.isPayloadPath("natives/stm/a.tex.34"), false);
+        eq(ModCore.isPayloadPath("natives/stm/a.tex.10"), true);
+        eq(ModCore.toGameTree("natives/stm/a.tex.10", false), "natives/x64/a.tex.10");
+        eq(ModCore.toGameTree("natives/x64/a", true), "natives/stm/a");
         eq(ModCore.isPayloadPath("cool costume.pak"), true);
         eq(ModCore.isPayloadPath("extra/x.pak"), false);
         eq(ModCore.isPayloadPath("readme.txt"), false);
-        eq(ModCore.isRayTracingPath("m/natives/stm/a"), true);
+        eq(ModCore.isRayTracingPath("m/natives/stm/a.mdf2.21"), true);
         eq(ModCore.isUnsupported("dinput8.dll"), true);
         eq(ModCore.isUnsupported("reframework/autorun/x.lua"), true);
 
@@ -30,7 +33,7 @@ public class ModCoreTest {
         eq(ModCore.isPayloadPath("natives/stm/a.tex.190820018", true), true);
         eq(ModCore.isPayloadPath("natives/stm/a.mesh.1902042334", true), true);
         eq(ModCore.isPayloadPath("natives/stm/a.tex.34", true), false);
-        eq(ModCore.isPayloadPath("natives/x64/a.tex.10", true), false);
+        eq(ModCore.isPayloadPath("natives/x64/a.tex.190820018", true), true);
         eq(ModCore.isRayTracingPath("m/natives/stm/a.tex.190820018", true), false);
         eq(ModCore.isRayTracingPath("m/natives/stm/a.mesh.2109108288", true), true);
         eq(ModCore.roots(Arrays.asList("m/natives/stm/a.tex.190820018"), true), Arrays.asList("m"));
@@ -40,7 +43,7 @@ public class ModCoreTest {
         eq(ModCore.roots(Arrays.asList("modinfo.ini", "natives/x64/a", "readme.txt")), Arrays.asList(""));
         eq(ModCore.roots(Arrays.asList("b opt/natives/x64/x", "a opt/natives/x64/x")), Arrays.asList("a opt", "b opt"));
         eq(ModCore.roots(Arrays.asList("m/a.pak", "m/b.pak", "n/c.pak")), Arrays.asList("m", "n"));
-        eq(ModCore.roots(Arrays.asList("natives/stm/x", "readme.txt", "x.dll")).isEmpty(), true);
+        eq(ModCore.roots(Arrays.asList("natives/stm/x.tex.34", "readme.txt", "x.dll")).isEmpty(), true);
         eq(ModCore.stripRoot("cool mod/natives/x64/a", "cool mod"), "natives/x64/a");
         eq(ModCore.stripRoot("other/x", "cool mod"), null);
 
