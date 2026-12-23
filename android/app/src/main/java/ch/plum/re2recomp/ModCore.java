@@ -39,18 +39,30 @@ final class ModCore {
         return out.length() == 0 ? null : out.toString();
     }
 
-    /** File versions that only the ray-tracing build uses. RE3 keeps natives/stm in both builds. */
-    private static final java.util.regex.Pattern RT_FILE =
-            java.util.regex.Pattern.compile("\\.(tex\\.34|mesh\\.2109108288|mdf2\\.21)(\\.|$)");
+    /** File versions that only the ray-tracing builds (RE2, RE3, RE7) use. */
+    private static final java.util.regex.Pattern RT_FILE = java.util.regex.Pattern.compile(
+            "\\.(tex\\.3[45]|mesh\\.2109108288|mesh\\.220128762|mdf2\\.21)(\\.|$)");
 
-    /** The loose-file tree of the DX11 build: RE2 uses natives/x64, RE3 already used natives/stm. */
+    /** The loose-file tree the DX11 build reads: RE2 and RE7 use natives/x64, RE3 natives/stm. */
     static String natives(boolean re3) { return re3 ? "natives/stm/" : "natives/x64/"; }
+
+    /** Start of a natives/x64 or natives/stm tree in the path, or -1. Mod authors use either name. */
+    private static int treeAt(String rel) {
+        String s = "/" + rel;
+        int x = s.indexOf("/natives/x64/"), m = s.indexOf("/natives/stm/");
+        return x < 0 ? m : m < 0 ? x : Math.min(x, m);
+    }
+
+    /** Moves a root-relative loose file into the tree this game reads. */
+    static String toGameTree(String rel, boolean re3) {
+        return treeAt(rel) == 0 ? natives(re3) + rel.substring("natives/x64/".length()) : rel;
+    }
 
     static boolean isPayloadPath(String rel) { return isPayloadPath(rel, false); }
 
     /** Payload, relative to a mod root: DX11 (non-RT) loose files, or a PAK lying directly in the root. */
     static boolean isPayloadPath(String rel, boolean re3) {
-        if (rel.startsWith(natives(re3))) return !re3 || !RT_FILE.matcher(rel).find();
+        if (treeAt(rel) == 0) return !RT_FILE.matcher(rel).find();
         return rel.indexOf('/') < 0 && rel.endsWith(".pak");
     }
 
@@ -58,8 +70,7 @@ final class ModCore {
 
     /** A loose file of the ray-tracing build: other file formats, which the DX11 build cannot read. */
     static boolean isRayTracingPath(String rel, boolean re3) {
-        boolean stm = rel.startsWith("natives/stm/") || rel.contains("/natives/stm/");
-        return stm && (!re3 || RT_FILE.matcher(rel).find());
+        return treeAt(rel) >= 0 && RT_FILE.matcher(rel).find();
     }
 
     /** DLL / REFramework / Lua plug-ins need a real Windows loader and cannot run here. */
@@ -80,8 +91,8 @@ final class ModCore {
         java.util.TreeSet<String> out = new java.util.TreeSet<>();
         for (String f : cleaned) {
             if (isUnsupported(f)) continue;
-            int at = ("/" + f).indexOf("/" + natives(re3));
-            if (at >= 0 && re3 && RT_FILE.matcher(f).find()) continue;
+            int at = treeAt(f);
+            if (at >= 0 && RT_FILE.matcher(f).find()) continue;
             if (at >= 0) out.add(at == 0 ? "" : f.substring(0, at - 1));
             else if (f.endsWith(".pak") && ("/" + f).indexOf("/natives/") < 0)
                 out.add(f.substring(0, Math.max(0, f.lastIndexOf('/'))));

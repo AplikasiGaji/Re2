@@ -544,10 +544,10 @@ public class Launcher extends Activity {
         });
         Orion.Row[] perf = new Orion.Row[1];
         perf[0] = Orion.row(this, getString(R.string.perf_mode), getString(R.string.perf_mode_sub),
-                getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(PREF_PERF, false) ? "On" : "Off", null, () -> {
+                getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(PREF_PERF, !isLowRamDevice()) ? "On" : "Off", null, () -> {
             SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
-            boolean on = !p.getBoolean(PREF_PERF, false);
-            p.edit().putBoolean(PREF_PERF, on).apply();
+            boolean on = !p.getBoolean(PREF_PERF, !isLowRamDevice());
+            p.edit().putBoolean(PREF_PERF, on).remove(Re2Activity.PREF_LIVE_FPS).apply();
             perf[0].set(on ? "On" : "Off");
         });
         gfx.addView(perf[0].view);
@@ -842,7 +842,7 @@ public class Launcher extends Activity {
         i.putExtra("res_mode", p.getString(PREF_RES, defaultRes()));
         i.putExtra("gfx_preset", p.getString(PREF_PRESET, defaultPreset()));
         i.putExtra("fps_cap", p.getInt(PREF_FPS, defaultFps()));
-        i.putExtra(PREF_PERF, p.getBoolean(PREF_PERF, false));
+        i.putExtra(PREF_PERF, p.getBoolean(PREF_PERF, !isLowRamDevice()));
         i.putExtra(PadView.POSITION_KEY, PadView.loadPositions(p));
         i.putExtra("touch_mode", p.getString(PREF_TOUCH, "auto"));
         VulkanDriverManager.CustomDriver cd = VulkanDriverManager.findSelected(this, p);

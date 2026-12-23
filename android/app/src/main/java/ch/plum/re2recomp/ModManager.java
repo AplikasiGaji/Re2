@@ -277,6 +277,7 @@ final class ModManager {
                 if (!ModCore.isPayloadPath(rel, re3) || ModCore.isUnsupported(rel)) continue;
                 if (dirs[i] == null) dirs[i] = newModDir();
                 File files = new File(dirs[i], "files");
+                rel = ModCore.toGameTree(rel, re3);
                 bytes[i] += writeEntry(in, files, rel);
                 if (rel.endsWith(".pak") && !PakFile.isPak(new File(files, rel))) throw new ModError(R.string.mods_err_bad_pak, rel);
                 count[i]++;

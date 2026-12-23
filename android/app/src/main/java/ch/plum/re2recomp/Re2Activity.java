@@ -234,18 +234,20 @@ public class Re2Activity extends SDLActivity {
         String preset = (in != null && in.hasExtra("gfx_preset")) ? in.getStringExtra("gfx_preset") : prefs.getString(Launcher.PREF_PRESET, "balanced");
         int fpsCap = (in != null && in.hasExtra("fps_cap")) ? in.getIntExtra("fps_cap", 60) : prefs.getInt(Launcher.PREF_FPS, 60);
         nativeSetenv("W64_GFX_PRESET", preset);
+        perfMode = in != null && in.getBooleanExtra(Launcher.PREF_PERF, false);
+        if (perfMode) fpsCap = 0;                      // no limit; the in-game menu can still set one
         if (prefs.contains(PREF_LIVE_FPS)) fpsCap = prefs.getInt(PREF_LIVE_FPS, fpsCap);
         nativeSetenv("W64_FPS_CAP", String.valueOf(fpsCap));
         /* Performance mode: every CPU core, interlaced rendering (much less GPU work, slightly softer picture)
          * and more shader compiler threads. Runs hotter. Off by default. */
-        if (in != null && in.getBooleanExtra(Launcher.PREF_PERF, false)) {
+        if (perfMode) {
             nativeSetenv("W64_MAX_CPUS", String.valueOf(Runtime.getRuntime().availableProcessors()));
             nativeSetenv("HP_RE2_INTERLACED", "1");
             nativeSetenv("W64_PERF", "1");
         }
         android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
         /* Most 120 Hz OLED panels reject 30 Hz and fall back to 120 Hz; request 60 Hz (exact 2x divider) for 30 FPS. */
-        lp.preferredRefreshRate = fpsCap <= 0 ? 0f : (fpsCap <= 30) ? 60f : (float) fpsCap;
+        lp.preferredRefreshRate = refreshFor(fpsCap);
         getWindow().setAttributes(lp);
 
         /* Vulkan driver selection (Auto / Bundled Turnip / System / Custom .zip/.so) */
@@ -415,10 +417,22 @@ public class Re2Activity extends SDLActivity {
         if (gradeLayer != null) gradeLayer.set(preset, strength);
     }
 
+    private boolean perfMode;
+
+    /** Refresh rate to ask the display for; in performance mode without a limit, the fastest it has. */
+    private float refreshFor(int fps) {
+        if (fps > 0) return fps <= 30 ? 60f : (float) fps;
+        float max = 0f;
+        if (perfMode)
+            for (android.view.Display.Mode m : getWindowManager().getDefaultDisplay().getSupportedModes())
+                max = Math.max(max, m.getRefreshRate());
+        return max;
+    }
+
     /** 0 is no limit. */
     int fpsLimit() {
         if (gamePrefs.contains(PREF_LIVE_FPS)) return gamePrefs.getInt(PREF_LIVE_FPS, 60);
-        return gamePrefs.getInt(Launcher.PREF_FPS, 60);
+        return perfMode ? 0 : gamePrefs.getInt(Launcher.PREF_FPS, 60);
     }
 
     int lastFpsChoice() { return gamePrefs.getInt(PREF_CHOICE_FPS, 60); }
@@ -429,7 +443,7 @@ public class Re2Activity extends SDLActivity {
         e.apply();
         try { nativeSetFpsLimit(fps); } catch (Throwable ignored) { }
         android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
-        lp.preferredRefreshRate = fps <= 0 ? 0f : (fps <= 30) ? 60f : (float) fps;
+        lp.preferredRefreshRate = refreshFor(fps);
         getWindow().setAttributes(lp);
     }
 
