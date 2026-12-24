@@ -31,6 +31,8 @@ S="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
 "$NINJA" -C "$BD" -j"${JOBS:-14}" VkLayer_winfg
 "$S" --strip-unneeded -o "$J/libVkLayer_winfg.so" "$(find "$BD" -name libVkLayer_winfg.so | head -1)"
 sh "$ROOT/tools/build_winfg.sh"
+"$NINJA" -C "$BD" -j"${JOBS:-14}" re2_lsfg
+"$S" --strip-unneeded -o "$J/libre2_lsfg.so" "$(find "$BD" -name libre2_lsfg.so | head -1)"
 "$S" --strip-unneeded -o "$J/libSDL3.so" "$(find "$BD" -name libSDL3.so | head -1)"
 if [ -d "$BD/adrenotools" ]; then
   "$NINJA" -C "$BD" -j"${JOBS:-14}" main_hook file_redirect_hook gsl_alloc_hook hook_impl
