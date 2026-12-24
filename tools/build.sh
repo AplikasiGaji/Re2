@@ -129,7 +129,14 @@ if [ -z "$RE2_KEYSTORE" ]; then
 fi
 export RE2_LAZY_JIT=1
 echo "sdk.dir=$SDK" > android/local.properties
-(cd android && sh ./gradlew -q --no-daemon assembleRelease)
+# dependency downloads can fail for a while (429 / network): try three times before giving up
+n=1
+until (cd android && sh ./gradlew -q --no-daemon assembleRelease); do
+  [ "$n" -lt 3 ] || { echo "ERROR: Gradle build failed $n times"; exit 1; }
+  echo "Gradle failed (attempt $n), retrying in $((n * 60)) s"
+  sleep $((n * 60))
+  n=$((n + 1))
+done
 VER=$(grep -o 'versionName = "[^"]*"' android/app/build.gradle.kts | cut -d'"' -f2)
 mkdir -p out
 RAW="android/app/build/outputs/apk/release/app-release.apk"
