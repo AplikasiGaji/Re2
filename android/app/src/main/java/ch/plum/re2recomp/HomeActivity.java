@@ -94,6 +94,12 @@ public class HomeActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (b == null) { // animasi masuk aplikasi, gaya screen_in Machlator
+            android.view.View d = getWindow().getDecorView();
+            d.setAlpha(0f); d.setScaleX(0.965f); d.setScaleY(0.965f);
+            d.post(() -> d.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(170)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator(1.5f)).start());
+        }
         if (!isTaskRoot() && Intent.ACTION_MAIN.equals(getIntent().getAction())
                 && getIntent().hasCategory(Intent.CATEGORY_LAUNCHER)) {
             finish();

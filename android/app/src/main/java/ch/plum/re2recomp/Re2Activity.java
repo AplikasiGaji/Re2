@@ -239,6 +239,8 @@ public class Re2Activity extends SDLActivity {
         if (perfMode) fpsCap = 0;                      // no limit; the in-game menu can still set one
         if (prefs.contains(PREF_LIVE_FPS)) fpsCap = prefs.getInt(PREF_LIVE_FPS, fpsCap);
         nativeSetenv("W64_FPS_CAP", String.valueOf(fpsCap));
+        nativeSetenv("W64_DEADZONE_L", String.valueOf(prefs.getInt("deadzone_l", 0)));
+        nativeSetenv("W64_DEADZONE_R", String.valueOf(prefs.getInt("deadzone_r", 0)));
         nativeSetenv("W64_FRAMEGEN", String.valueOf(prefs.getInt(Launcher.PREF_FRAMEGEN, 0)));
         /* Performance mode: every CPU core, interlaced rendering (much less GPU work, slightly softer picture)
          * and more shader compiler threads. Runs hotter. Off by default. */

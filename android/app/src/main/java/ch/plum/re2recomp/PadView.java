@@ -291,14 +291,14 @@ public class PadView extends View {
                 cv.drawRoundRect(b.r, 14, 14, fill);
                 cv.drawRoundRect(b.r, 14, 14, stroke);
                 stroke.setColor(Color.argb(170, 255, 255, 255));
-                cv.drawText(b.label, b.r.centerX(), b.r.centerY() + text.getTextSize() / 3, text);
+                cv.drawText(icon(b.label), b.r.centerX(), b.r.centerY() + text.getTextSize() / 3, text);
                 continue;
             }
             boolean down = (held & b.bits) != 0;
             fill.setColor(down ? Color.argb(175, 218, 56, 58) : Color.argb(75, 0, 0, 0));
             if (b.round) { cv.drawOval(b.r, fill); cv.drawOval(b.r, stroke); }
             else { cv.drawRoundRect(b.r, 14, 14, fill); cv.drawRoundRect(b.r, 14, 14, stroke); }
-            cv.drawText(b.label, b.r.centerX(), b.r.centerY() + text.getTextSize() / 3, text);
+            cv.drawText(icon(b.label), b.r.centerX(), b.r.centerY() + text.getTextSize() / 3, text);
         }
     }
 
@@ -395,5 +395,23 @@ public class PadView extends View {
         Re2Activity.nativeSetPad(held & 0xFFFF, (held & LT) != 0 ? 255 : 0, (held & RT) != 0 ? 255 : 0,
                 (int) (lx * 32767), (int) (ly * 32767), (int) (rx * 32767), (int) (ry * 32767));
         invalidate();
+    }
+
+    /** Gaya ikon seperti PadLook Machlator: 0 Xbox, 1 PlayStation, 2 Nintendo (menurut posisi tombol). */
+    private String icon(String l) {
+        int style = getContext().getSharedPreferences(Launcher.PREFS, 0).getInt("pad_icons", 0);
+        if (style == 0) return l;
+        boolean ps = style == 1;
+        switch (l) {
+            case "A": return ps ? "✕" : "B";
+            case "B": return ps ? "○" : "A";
+            case "X": return ps ? "□" : "Y";
+            case "Y": return ps ? "△" : "X";
+            case "LB": return ps ? "L1" : "L";
+            case "RB": return ps ? "R1" : "R";
+            case "LT": return ps ? "L2" : "ZL";
+            case "RT": return ps ? "R2" : "ZR";
+            default: return l;
+        }
     }
 }

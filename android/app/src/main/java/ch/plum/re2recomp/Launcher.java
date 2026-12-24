@@ -48,6 +48,60 @@ public class Launcher extends Activity {
     private TextView status, helpView;
     private ProgressBar bar;
     private TextView play, cancelBtn;
+    private static final int REQ_LOSSLESS = 7411;
+    private android.widget.Button lsfgButton;
+
+    private void choiceRow(LinearLayout parent, String key, String title, String... names) {
+        SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+        android.widget.Button b = new android.widget.Button(this);
+        b.setAllCaps(false);
+        b.setText(title + ": " + names[p.getInt(key, 0) % names.length]);
+        b.setOnClickListener(v -> {
+            int next = (p.getInt(key, 0) + 1) % names.length;
+            p.edit().putInt(key, next).apply();
+            b.setText(title + ": " + names[next]);
+        });
+        parent.addView(b);
+    }
+
+    /** Menyalin Lossless.dll milik pengguna; hanya diterima jika berupa file PE (diawali "MZ"). */
+    private void importLossless(android.net.Uri uri) {
+        java.io.File tmp = new java.io.File(getFilesDir(), "Lossless.tmp");
+        boolean ok = false;
+        try (java.io.InputStream in = getContentResolver().openInputStream(uri);
+             java.io.OutputStream out = new java.io.FileOutputStream(tmp)) {
+            byte[] buf = new byte[65536];
+            int n;
+            boolean first = true;
+            while ((n = in.read(buf)) > 0) {
+                if (first) ok = n > 1 && buf[0] == 'M' && buf[1] == 'Z';
+                first = false;
+                out.write(buf, 0, n);
+            }
+        } catch (Exception e) {
+            ok = false;
+        }
+        ok = ok && tmp.renameTo(new java.io.File(getFilesDir(), "Lossless.dll"));
+        if (!ok) tmp.delete();
+        else if (lsfgButton != null) lsfgButton.setText("Lossless.dll: sudah diimpor");
+        android.widget.Toast.makeText(this, ok ? "Lossless.dll tersimpan" : "Bukan file DLL yang valid",
+                android.widget.Toast.LENGTH_LONG).show();
+    }
+
+    /** Gamepad: ketuk untuk memutar 0..30%. */
+    private void deadzoneRow(LinearLayout parent, String key, int title) {
+        SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+        final android.widget.Button b = new android.widget.Button(this);
+        b.setAllCaps(false);
+        b.setText(getString(title, p.getInt(key, 0)));
+        b.setOnClickListener(v -> {
+            int next = (p.getInt(key, 0) + 5) % 35;
+            p.edit().putInt(key, next).apply();
+            b.setText(getString(title, next));
+        });
+        parent.addView(b);
+    }
+
     private TextView presetBtn, resBtn, fpsBtn, fgBtn, touchBtn, drvBtn, importDrvBtn, removeDrvBtn, clearJitBtn, copyLogBtn, exportLogBtn;
     private android.os.ParcelFileDescriptor packFd;
     private GameImporter importer;
@@ -564,6 +618,19 @@ public class Launcher extends Activity {
             perfRow.set(on ? "On" : "Off");
         });
         gfx.addView(perfRow.view);
+        choiceRow(gfx, "pad_icons", "Ikon gamepad", "Xbox", "PlayStation", "Nintendo");
+        choiceRow(gfx, "fg_engine", "Mesin frame generation", "win-fg", "LSFG (belum aktif, memakai win-fg)");
+        android.widget.Button dll = new android.widget.Button(this);
+        dll.setAllCaps(false);
+        dll.setText(new java.io.File(getFilesDir(), "Lossless.dll").exists() ? "Lossless.dll: sudah diimpor" : "Impor Lossless.dll");
+        dll.setOnClickListener(v -> {
+            lsfgButton = dll;
+            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), REQ_LOSSLESS);
+        });
+        gfx.addView(dll);
+        deadzoneRow(gfx, "deadzone_l", R.string.deadzone_left);
+        deadzoneRow(gfx, "deadzone_r", R.string.deadzone_right);
 
         LinearLayout vk = Orion.group(this, getString(R.string.o_group_driver));
         drvBtn = settingRow(vk, this::cycleDriver);
@@ -974,6 +1041,10 @@ public class Launcher extends Activity {
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == REQ_LOSSLESS) {
+            if (res == RESULT_OK && data != null && data.getData() != null) importLossless(data.getData());
+            return;
+        }
         if (req == SaveData.PICK) {
             if (res == RESULT_OK && data != null) SaveData.importFrom(this, data, selected(this), status::setText);
             return;
