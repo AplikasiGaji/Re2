@@ -180,4 +180,6 @@
     <string name="hub_import_save">Spielstand importieren</string>
     <string name="hub_import_save_desc">.bin- oder .zip-Datei</string>
     <string name="hub_save_folder">Speicherordner</string>
+    <string name="deadzone_left">Totzone linker Stick: %1$d%%</string>
+    <string name="deadzone_right">Totzone rechter Stick: %1$d%%</string>
 </resources>
