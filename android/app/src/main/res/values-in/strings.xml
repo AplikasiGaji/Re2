@@ -55,4 +55,6 @@
     <string name="hub_import_save">Import data save</string>
     <string name="hub_import_save_desc">File .bin atau .zip</string>
     <string name="hub_save_folder">Folder save</string>
+    <string name="deadzone_left">Dead zone stik kiri: %1$d%%</string>
+    <string name="deadzone_right">Dead zone stik kanan: %1$d%%</string>
 </resources>
