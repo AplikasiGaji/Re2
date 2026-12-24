@@ -54,3 +54,7 @@ if(W64_GAME_RE3)
   target_compile_definitions(main PRIVATE W64_GAME_RE3=1)
   set_target_properties(main PROPERTIES OUTPUT_NAME re3main)
 endif()
+
+# Frame generation: loader shim for libwin_fg.so (tools/build_winfg.sh)
+add_library(VkLayer_winfg SHARED ${CMAKE_CURRENT_SOURCE_DIR}/winfg_layer.c)
+target_link_libraries(VkLayer_winfg PRIVATE log dl)

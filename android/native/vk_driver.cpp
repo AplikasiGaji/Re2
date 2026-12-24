@@ -17,9 +17,10 @@
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <vector>
+#include <vulkan/vulkan.h>
 #ifdef RE2_ADRENOTOOLS
 #include <adrenotools/driver.h>
-#include <vulkan/vulkan.h>
 #endif
 
 extern "C" void dxvkAndroidSetInstanceProcAddr(void* entry);
@@ -29,6 +30,37 @@ static char g_vk_gpu[128] = "unknown";
 
 extern "C" const char* re2GetVulkanDriverSummary(void) { return g_vk_summary; }
 extern "C" const char* re2GetDetectedGpu(void) { return g_vk_gpu; }
+
+/* ---- Frame generation: add the win-fg layer to the instance DXVK creates ---- */
+#define WINFG_LAYER "VK_LAYER_WIN_framegen"
+static PFN_vkGetInstanceProcAddr g_nextGipa = vkGetInstanceProcAddr;
+
+static VKAPI_ATTR VkResult VKAPI_CALL fgCreateInstance(const VkInstanceCreateInfo* info,
+        const VkAllocationCallbacks* alloc, VkInstance* out) {
+    auto create = reinterpret_cast<PFN_vkCreateInstance>(g_nextGipa(VK_NULL_HANDLE, "vkCreateInstance"));
+    std::vector<const char*> layers(info->ppEnabledLayerNames, info->ppEnabledLayerNames + info->enabledLayerCount);
+    layers.push_back(WINFG_LAYER);
+    VkInstanceCreateInfo with = *info;
+    with.enabledLayerCount = static_cast<uint32_t>(layers.size());
+    with.ppEnabledLayerNames = layers.data();
+    VkResult r = create(&with, alloc, out);
+    __android_log_print(ANDROID_LOG_INFO, "RE2Recomp", "frame generation layer: vkCreateInstance=%d", r);
+    return r == VK_SUCCESS ? r : create(info, alloc, out);   // never lose the game over frame generation
+}
+
+static VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL fgGetInstanceProcAddr(VkInstance inst, const char* name) {
+    if (name && std::strcmp(name, "vkCreateInstance") == 0)
+        return reinterpret_cast<PFN_vkVoidFunction>(fgCreateInstance);
+    return g_nextGipa(inst, name);
+}
+
+static void installFrameGen() {
+    const char* mult = std::getenv("W64_FRAMEGEN");
+    if (!mult || std::atoi(mult) < 2) return;
+    setenv("WIN_FG_MULT", mult, 1);
+    dxvkAndroidSetInstanceProcAddr(reinterpret_cast<void*>(fgGetInstanceProcAddr));
+    __android_log_print(ANDROID_LOG_INFO, "RE2Recomp", "frame generation requested: %sx", mult);
+}
 
 static void setSummary(const char* fmt, const char* a, const char* b = "", const char* c = "") {
     std::snprintf(g_vk_summary, sizeof(g_vk_summary), fmt, a ? a : "", b ? b : "", c ? c : "");
@@ -136,7 +168,7 @@ static bool isTurnipAutoGpu(const std::string& raw, uint32_t vendorId, uint32_t 
 }
 #endif
 
-extern "C" void re2LoadCustomVulkanDriver(const char* tempDir) {
+static void loadDriver(const char* tempDir) {
 #ifdef RE2_ADRENOTOOLS
     uint32_t vendorId = 0, sysApiVersion = 0;
     std::string detectedGpu = readKgslModel();
@@ -145,7 +177,7 @@ extern "C" void re2LoadCustomVulkanDriver(const char* tempDir) {
     if (!detectedGpu.empty()) std::snprintf(g_vk_gpu, sizeof(g_vk_gpu), "%s", detectedGpu.c_str());
 
     Dl_info dli{};
-    if (!dladdr(reinterpret_cast<const void*>(&re2LoadCustomVulkanDriver), &dli) || !dli.dli_fname) return;
+    if (!dladdr(reinterpret_cast<const void*>(&setSummary), &dli) || !dli.dli_fname) return;
     std::string hooks(dli.dli_fname);
     auto slash = hooks.rfind('/');
     if (slash == std::string::npos) return;
@@ -204,6 +236,7 @@ extern "C" void re2LoadCustomVulkanDriver(const char* tempDir) {
                     devName.empty() ? drvLib.c_str() : devName.c_str(), detectedGpu.c_str());
                 return;
             }
+            g_nextGipa = reinterpret_cast<PFN_vkGetInstanceProcAddr>(fn);
             dxvkAndroidSetInstanceProcAddr(fn);
             if (isCustom) {
                 std::string full = drvDir + drvLib;
@@ -225,4 +258,9 @@ extern "C" void re2LoadCustomVulkanDriver(const char* tempDir) {
     (void)tempDir;
     setSummary("Vulkan driver: System (libadrenotools disabled)", "");
 #endif
+}
+
+extern "C" void re2LoadCustomVulkanDriver(const char* tempDir) {
+    loadDriver(tempDir);
+    installFrameGen();
 }
