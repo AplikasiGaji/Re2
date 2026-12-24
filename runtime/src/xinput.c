@@ -3,6 +3,8 @@
  * sets (SDL gamepads and the on-screen pad on Android, android_main.c; nothing on the host).
  * Unity's input system uses XInput when Windows.Gaming.Input is not there.
  */
+#include <math.h>
+#include <stdlib.h>
 #include "w64.h"
 #include "game_id.h"
 #include <pthread.h>
@@ -67,6 +69,17 @@ void w64_xinput_set(int idx, int connected, uint16_t buttons, uint8_t lt, uint8_
 #define ERROR_DEVICE_NOT_CONNECTED 1167u
 #define ERROR_EMPTY_ 4306u
 
+/* Dead zone radial: di bawah pct% dianggap diam, sisanya diskalakan ulang ke 0..penuh. */
+static void deadzone(int16_t *x, int16_t *y, const char *env)
+{
+    const char *v = getenv(env);
+    int pct = v ? atoi(v) : 0;
+    if (pct <= 0 || pct >= 90) return;
+    float fx = *x, fy = *y, m = sqrtf(fx * fx + fy * fy), dz = 32767.f * pct / 100.f;
+    float k = m <= dz ? 0.f : (fminf(m, 32767.f) - dz) / (32767.f - dz) * 32767.f / m;
+    *x = (int16_t)(fx * k); *y = (int16_t)(fy * k);
+}
+
 /* XInputGetState(idx, XINPUT_STATE*): packet 0, buttons 4, lt 6, rt 7, lx 8, ly 10, rx 12, ry 14 */
 static void XInputGetState_(CPU *c)
 {
@@ -78,6 +91,8 @@ static void XInputGetState_(CPU *c)
     pthread_mutex_unlock(&g_mu);
     if (!p.connected) RET(ERROR_DEVICE_NOT_CONNECTED);
     { static int logged; if (!logged && i == 0) { logged = 1; w64_log("[xinput] pad 0 polled (connected=1)"); } }
+    deadzone(&p.lx, &p.ly, "W64_DEADZONE_L");
+    deadzone(&p.rx, &p.ry, "W64_DEADZONE_R");
     uint64_t s = A(1);
     wr32(s, p.packet); wr16(s + 4, buttons); wr8(s + 6, p.lt); wr8(s + 7, p.rt);
     wr16(s + 8, (uint16_t)p.lx); wr16(s + 10, (uint16_t)p.ly); wr16(s + 12, (uint16_t)p.rx); wr16(s + 14, (uint16_t)p.ry);
