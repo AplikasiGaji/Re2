@@ -5,7 +5,6 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.graphics.Color;
 import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
@@ -36,7 +35,16 @@ import java.util.Locale;
  * (Auto / Bundled Turnip / System / Custom .zip/.so), saves, presets, and launches the game.
  */
 public class Launcher extends Activity {
-    private static final int PICK_DRIVER = 3, EXPORT_LOG = 4, PICK_PACK = 70;
+    private static final int PICK_DRIVER = 3, EXPORT_LOG = 4, PICK_LSFG = 5, EXPORT_SAVE = 6, PICK_PACK = 70;
+    /** Pages of this screen, for the "tab" extra. */
+    static final int TAB_GRAPHICS = 0, TAB_FRAMEGEN = 1, TAB_DRIVER = 2, TAB_CONTROLS = 3, TAB_SAVE = 4, TAB_TOOLS = 5;
+    static final String PREF_UPSCALE = "upscale";  // -1 by preset, 0 off, 1..4 FidelityFX quality .. performance
+    static final String PREF_CPUS = "cpu_cores";   // 0 = automatic
+    static final String PREF_GYRO = "gyro_aim";    // boolean
+    static final String PREF_GYRO_SENS = "gyro_sens"; // 1..10
+
+    /** The settings of the selected game: the shared ones unless it has its own. */
+    private SharedPreferences gp() { return GamePrefs.of(this, selected(this)); }
     static final String PREFS = "re2recomp";
     static final String PREF_RES = "res_mode";     // 540 | 720 | 900 | native
     static final String PREF_PRESET = "gfx_preset"; // low | balanced | high
@@ -48,58 +56,6 @@ public class Launcher extends Activity {
     private TextView status, helpView;
     private ProgressBar bar;
     private TextView play, cancelBtn;
-    private static final int REQ_LOSSLESS = 7411;
-    private TextView lsfgButton;
-
-    private void choiceRow(LinearLayout parent, String key, String title, String... names) {
-        SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
-        TextView b = Orion.button(this, "", false, null);
-        b.setText(title + ": " + names[p.getInt(key, 0) % names.length]);
-        b.setOnClickListener(v -> {
-            int next = (p.getInt(key, 0) + 1) % names.length;
-            p.edit().putInt(key, next).apply();
-            b.setText(title + ": " + names[next]);
-        });
-        parent.addView(b);
-    }
-
-    /** Menyalin Lossless.dll milik pengguna; hanya diterima jika berupa file PE (diawali "MZ"). */
-    private void importLossless(android.net.Uri uri) {
-        java.io.File tmp = new java.io.File(getFilesDir(), "Lossless.tmp");
-        boolean ok = false;
-        try (java.io.InputStream in = getContentResolver().openInputStream(uri);
-             java.io.OutputStream out = new java.io.FileOutputStream(tmp)) {
-            byte[] buf = new byte[65536];
-            int n;
-            boolean first = true;
-            while ((n = in.read(buf)) > 0) {
-                if (first) ok = n > 1 && buf[0] == 'M' && buf[1] == 'Z';
-                first = false;
-                out.write(buf, 0, n);
-            }
-        } catch (Exception e) {
-            ok = false;
-        }
-        ok = ok && tmp.renameTo(new java.io.File(getFilesDir(), "Lossless.dll"));
-        if (!ok) tmp.delete();
-        else if (lsfgButton != null) lsfgButton.setText("Lossless.dll: sudah diimpor");
-        android.widget.Toast.makeText(this, ok ? "Lossless.dll tersimpan" : "Bukan file DLL yang valid",
-                android.widget.Toast.LENGTH_LONG).show();
-    }
-
-    /** Gamepad: ketuk untuk memutar 0..30%. */
-    private void deadzoneRow(LinearLayout parent, String key, int title) {
-        SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
-        final TextView b = Orion.button(this, "", false, null);
-        b.setText(getString(title, p.getInt(key, 0)));
-        b.setOnClickListener(v -> {
-            int next = (p.getInt(key, 0) + 5) % 35;
-            p.edit().putInt(key, next).apply();
-            b.setText(getString(title, next));
-        });
-        parent.addView(b);
-    }
-
     private TextView presetBtn, resBtn, fpsBtn, fgBtn, touchBtn, drvBtn, importDrvBtn, removeDrvBtn, clearJitBtn, copyLogBtn, exportLogBtn;
     private android.os.ParcelFileDescriptor packFd;
     private GameImporter importer;
@@ -279,18 +235,9 @@ public class Launcher extends Activity {
     }
 
     private Orion.Row perfRow;
+    private TextView engineBtn, flowBtn, lightBtn, dllBtn, removeDllBtn, fgNote, upscaleBtn, cpuBtn, gyroBtn, sensBtn;
     private TextView[] categories;
     private static int category;
-
-    private TextView headerTab(String label, boolean active, Runnable action) {
-        TextView t = Orion.text(this, label, active ? 17 : 15, active ? Color.WHITE : 0x99FFFFFF, active);
-        t.setPadding(dp(12), dp(8), dp(12), dp(8));
-        if (action != null) {
-            Orion.press(t, 0, 0, 18);
-            t.setOnClickListener(v -> action.run());
-        }
-        return t;
-    }
 
     /** Shoulders switch the category, B goes back to the library. */
     @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) {
@@ -315,9 +262,24 @@ public class Launcher extends Activity {
         return super.getSharedPreferences(name, mode | MODE_MULTI_PROCESS);
     }
 
+    private void cycleInt(String key, int fallback, int[] choices) {
+        SharedPreferences p = gp();
+        int now = p.getInt(key, fallback), at = -1;
+        for (int i = 0; i < choices.length; i++) if (choices[i] == now) at = i;
+        p.edit().putInt(key, choices[(at + 1) % choices.length]).apply();
+        updateSettingButtons();
+    }
+
+    private void pickSaveExport() {
+        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("application/zip");
+        i.putExtra(Intent.EXTRA_TITLE, selected(this) + "-save.zip");
+        startActivityForResult(i, EXPORT_SAVE);
+    }
+
     private void updateSettingButtons() {
-        SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
-        if (perfRow != null) perfRow.set(p.getBoolean(PREF_PERF, !isLowRamDevice()) ? "On" : "Off");
+        SharedPreferences p = gp();
+        if (perfRow != null) perfRow.set(getString(p.getBoolean(PREF_PERF, !isLowRamDevice()) ? R.string.o_on : R.string.o_off));
 
         String preset = p.getString(PREF_PRESET, defaultPreset());
         int pStr = R.string.preset_low;
@@ -336,7 +298,26 @@ public class Launcher extends Activity {
         int fps = p.getInt(PREF_FPS, defaultFps());
         fpsBtn.setText(getString(R.string.setting_fps, fpsLabel(fps)));
         int fg = p.getInt(PREF_FRAMEGEN, 0);
-        fgBtn.setText("Frame generation: " + (fg < 2 ? "Off" : fg + "x"));
+        fgBtn.setText(getString(R.string.fg_multiplier, fg < 2 ? getString(R.string.o_off) : fg + "×"));
+        boolean lsfg = "lsfg".equals(p.getString(FrameGen.PREF_ENGINE, "winfg"));
+        engineBtn.setText(getString(R.string.fg_engine, lsfg ? "LSFG (Lossless Scaling)" : "win-fg"));
+        flowBtn.setText(getString(R.string.fg_flow, FrameGen.flow(p)));
+        lightBtn.setText(getString(R.string.fg_light, getString(FrameGen.light(p) ? R.string.o_on : R.string.o_off)));
+        flowBtn.setVisibility(lsfg ? View.VISIBLE : View.GONE);
+        lightBtn.setVisibility(lsfg ? View.VISIBLE : View.GONE);
+        dllBtn.setText(getString(FrameGen.hasDll(this) ? R.string.fg_dll_row_ready : R.string.fg_dll_row_pick));
+        removeDllBtn.setVisibility(FrameGen.hasDll(this) ? View.VISIBLE : View.GONE);
+        fgNote.setText(lsfg && !FrameGen.hasDll(this) ? R.string.fg_need_dll : R.string.fg_note);
+        fgNote.setTextColor(lsfg && !FrameGen.hasDll(this) ? Orion.WARN : Orion.INK_SOFT);
+
+        int up = p.getInt(PREF_UPSCALE, -1);
+        String[] ups = getResources().getStringArray(R.array.upscale_names);
+        upscaleBtn.setText(getString(R.string.setting_upscale, ups[Math.max(0, Math.min(ups.length - 1, up + 1))]));
+        int cpus = p.getInt(PREF_CPUS, 0);
+        cpuBtn.setText(getString(R.string.setting_cpus, cpus <= 0 ? getString(R.string.o_auto) : String.valueOf(cpus)));
+        gyroBtn.setText(getString(R.string.setting_gyro, getString(p.getBoolean(PREF_GYRO, false) ? R.string.o_on : R.string.o_off)));
+        sensBtn.setText(getString(R.string.setting_gyro_sens, p.getInt(PREF_GYRO_SENS, 5)));
+        sensBtn.setVisibility(p.getBoolean(PREF_GYRO, false) ? View.VISIBLE : View.GONE);
 
         String touch = p.getString(PREF_TOUCH, "auto");
         int tStr = R.string.touch_auto;
@@ -350,7 +331,7 @@ public class Launcher extends Activity {
     }
 
     private void cycleDriver() {
-        SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+        SharedPreferences p = gp();
         List<String> modes = new ArrayList<>();
         modes.add("auto");
         modes.add("turnip");
@@ -393,7 +374,7 @@ public class Launcher extends Activity {
     }
 
     private void appendDiagnosticHeader(StringBuilder sb) {
-        SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+        SharedPreferences p = gp();
         sb.append("=== Resident Evil 2 Android Diagnostic Header ===\n");
         boolean hasAot = Re2Activity.hasBundledAot(this);
         sb.append("App: v").append(BuildConfig.VERSION_NAME)
@@ -543,8 +524,12 @@ public class Launcher extends Activity {
         }
     }
 
+    @Override protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(Look.wrap(base)); }
+
     @Override protected void onCreate(Bundle b) {
+        Look.apply(this);
         super.onCreate(b);
+        if (b == null && getIntent().hasExtra("tab")) category = getIntent().getIntExtra("tab", 0);
         GameImporter.MAIN_EXE = selected(this) + ".exe";
         if (!isTaskRoot() && Intent.ACTION_MAIN.equals(getIntent().getAction())
                 && getIntent().hasCategory(Intent.CATEGORY_LAUNCHER)) {
@@ -555,12 +540,9 @@ public class Launcher extends Activity {
         userDir(this).mkdirs();
         saveDir(this);
 
-        Orion.load(this);
-        // Orion look: black night with stars, amber accent, glass cards; always landscape, two columns
-        setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         immersive();
 
-        // the selected game's state and the play button, at the foot of the category rail
+        // the selected game's state and the play button, on the card at the top
         status = Orion.text(this, "", 13, Orion.INK, false);
         status.setLineSpacing(0, 1.15f);
         bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
@@ -570,61 +552,78 @@ public class Launcher extends Activity {
         bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0x33FFFFFF));
         cancelBtn = Orion.button(this, getString(R.string.btn_cancel), false, () -> { if (importer != null) importer.cancel(); });
         cancelBtn.setVisibility(View.GONE);
-        play = Orion.button(this, getString(R.string.btn_play), false, this::startGame);
-        Orion.press(play, Orion.AMBER, 0, 14);
-        play.setTextColor(Orion.ON_AMBER);
+        play = Orion.button(this, getString(R.string.btn_play), true, this::startGame);
         helpView = Orion.text(this, "", 11, Orion.INK_SOFT, false);
         helpView.setLineSpacing(0, 1.15f);
         helpView.setPadding(dp(14), dp(12), dp(14), dp(12));
-        LinearLayout right = new LinearLayout(this);
-        right.setOrientation(LinearLayout.VERTICAL);
 
         LinearLayout gfx = Orion.group(this, getString(R.string.o_group_graphics));
         presetBtn = settingRow(gfx, () -> {
-            SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+            SharedPreferences p = gp();
             String cur = p.getString(PREF_PRESET, defaultPreset());
             String next = "low".equals(cur) ? "balanced" : "balanced".equals(cur) ? "high" : "low";
             p.edit().putString(PREF_PRESET, next).apply();
             updateSettingButtons();
         });
         resBtn = settingRow(gfx, () -> {
-            SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+            SharedPreferences p = gp();
             String cur = p.getString(PREF_RES, defaultRes());
             String next = "720".equals(cur) ? "900" : "900".equals(cur) ? "1080" : "1080".equals(cur) ? "native" : "native".equals(cur) ? "540" : "720";
             p.edit().putString(PREF_RES, next).apply();
             updateSettingButtons();
         });
         fpsBtn = settingRow(gfx, () -> {
-            SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+            SharedPreferences p = gp();
             int cur = p.getInt(PREF_FPS, defaultFps());
             int next = cur == 30 ? 60 : cur == 60 ? 90 : cur == 90 ? 120 : cur == 120 ? 0 : 30;
             // the launcher's choice wins over what was set from the in-game menu last time
             p.edit().putInt(PREF_FPS, next).remove(Re2Activity.PREF_LIVE_FPS).apply();
             updateSettingButtons();
         });
-        fgBtn = settingRow(gfx, () -> {
-            SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+        LinearLayout fgGroup = Orion.group(this, getString(R.string.fg_title));
+        engineBtn = settingRow(fgGroup, () -> {
+            SharedPreferences p = gp();
+            boolean lsfg = "lsfg".equals(p.getString(FrameGen.PREF_ENGINE, "winfg"));
+            p.edit().putString(FrameGen.PREF_ENGINE, lsfg ? "winfg" : "lsfg").apply();
+            updateSettingButtons();
+        });
+        fgBtn = settingRow(fgGroup, () -> {
+            SharedPreferences p = gp();
             int cur = p.getInt(PREF_FRAMEGEN, 0);
             p.edit().putInt(PREF_FRAMEGEN, cur < 2 ? 2 : cur < 4 ? cur + 1 : 0).apply();
             updateSettingButtons();
         });
+        flowBtn = settingRow(fgGroup, () -> cycleInt(FrameGen.PREF_FLOW, 50, new int[] { 25, 50, 75, 100 }));
+        lightBtn = settingRow(fgGroup, () -> {
+            SharedPreferences p = gp();
+            p.edit().putBoolean(FrameGen.PREF_PERF, !FrameGen.light(p)).apply();
+            updateSettingButtons();
+        });
+        dllBtn = settingRow(fgGroup, () -> {
+            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            i.addCategory(Intent.CATEGORY_OPENABLE);
+            i.setType("*/*");
+            startActivityForResult(i, PICK_LSFG);
+        });
+        removeDllBtn = settingRow(fgGroup, () -> { FrameGen.remove(this); updateSettingButtons(); });
+        removeDllBtn.setText(R.string.fg_dll_remove);
+        fgNote = Orion.text(this, "", 12, Orion.INK_SOFT, false);
+        fgNote.setPadding(dp(14), dp(8), dp(14), dp(12));
+        fgGroup.addView(fgNote);
         perfRow = Orion.row(this, getString(R.string.perf_mode), getString(R.string.perf_mode_sub),
-                getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(PREF_PERF, !isLowRamDevice()) ? "On" : "Off", null, () -> {
-            SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+                gp().getBoolean(PREF_PERF, !isLowRamDevice()) ? getString(R.string.o_on) : getString(R.string.o_off), null, () -> {
+            SharedPreferences p = gp();
             boolean on = !p.getBoolean(PREF_PERF, !isLowRamDevice());
             p.edit().putBoolean(PREF_PERF, on).remove(Re2Activity.PREF_LIVE_FPS).apply();
-            perfRow.set(on ? "On" : "Off");
+            perfRow.set(getString(on ? R.string.o_on : R.string.o_off));
         });
         gfx.addView(perfRow.view);
-        choiceRow(gfx, "fg_engine", "Mesin frame generation", "win-fg", "LSFG (belum aktif, memakai win-fg)");
-        TextView dll = Orion.button(this, "", false, null);
-        dll.setText(new java.io.File(getFilesDir(), "Lossless.dll").exists() ? "Lossless.dll: sudah diimpor" : "Impor Lossless.dll");
-        dll.setOnClickListener(v -> {
-            lsfgButton = dll;
-            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
-                    .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), REQ_LOSSLESS);
-        });
-        gfx.addView(dll);
+        upscaleBtn = settingRow(gfx, () -> cycleInt(PREF_UPSCALE, -1, new int[] { -1, 0, 1, 2, 3, 4 }));
+        cpuBtn = settingRow(gfx, () -> cycleInt(PREF_CPUS, 0, new int[] { 0, 4, 6, 8 }));
+        String id = selected(this);
+        LinearLayout own = Orion.group(this, null);
+        own.addView(Orion.switchRow(this, getString(R.string.own_settings), getString(R.string.own_settings_desc),
+                GamePrefs.own(this, id), on -> { GamePrefs.setOwn(this, id, on); recreate(); }).view);
 
         LinearLayout vk = Orion.group(this, getString(R.string.o_group_driver));
         drvBtn = settingRow(vk, this::cycleDriver);
@@ -640,13 +639,13 @@ public class Launcher extends Activity {
             });
         }
         TextView dl = settingRow(vk, () -> DriverDownloader.show(this, drv -> {
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+            gp().edit()
                     .putString(VulkanDriverManager.PREF_DRIVER_MODE, "custom:" + drv.id).apply();
             updateSettingButtons();
         }));
-        dl.setText("Download driver (GitHub)");
+        dl.setText(R.string.downloads_driver);
         removeDrvBtn = settingRow(vk, () -> {
-            SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+            SharedPreferences p = gp();
             VulkanDriverManager.CustomDriver cd = VulkanDriverManager.findSelected(this, p);
             if (cd != null) {
                 VulkanDriverManager.remove(this, cd.id);
@@ -659,7 +658,7 @@ public class Launcher extends Activity {
 
         LinearLayout ctl = Orion.group(this, getString(R.string.o_group_controls));
         touchBtn = settingRow(ctl, () -> {
-            SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+            SharedPreferences p = gp();
             String cur = p.getString(PREF_TOUCH, "auto");
             String next = "auto".equals(cur) ? "on" : "on".equals(cur) ? "off" : "auto";
             p.edit().putString(PREF_TOUCH, next).apply();
@@ -667,6 +666,12 @@ public class Launcher extends Activity {
         });
         TextView editPad = settingRow(ctl, this::editShoulders);
         editPad.setText(R.string.pad_edit);
+        gyroBtn = settingRow(ctl, () -> {
+            SharedPreferences p = gp();
+            p.edit().putBoolean(PREF_GYRO, !p.getBoolean(PREF_GYRO, false)).apply();
+            updateSettingButtons();
+        });
+        sensBtn = settingRow(ctl, () -> cycleInt(PREF_GYRO_SENS, 5, new int[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 }));
         updateSettingButtons();
 
         LinearLayout tools = Orion.group(this, getString(R.string.o_group_tools));
@@ -694,33 +699,12 @@ public class Launcher extends Activity {
         LinearLayout saveGroup = Orion.group(this, getString(R.string.hub_cat_save));
         saveGroup.addView(Orion.row(this, getString(R.string.hub_import_save), getString(R.string.hub_import_save_desc),
                 null, null, () -> SaveData.pick(this)).view);
+        saveGroup.addView(Orion.row(this, getString(R.string.menu_export_save), getString(R.string.save_export_desc),
+                null, null, this::pickSaveExport).view);
         saveGroup.addView(Orion.row(this, getString(R.string.hub_save_folder), saveDir(this).getAbsolutePath(),
                 null, null, null).view);
-        tools.addView(Orion.row(this, "Check update", "Build " + BuildConfig.VERSION_CODE, null, null,
+        tools.addView(Orion.row(this, getString(R.string.set_update), "Build " + BuildConfig.VERSION_CODE, null, null,
                 () -> Updater.check(this, true, status::setText)).view);
-        android.widget.FrameLayout root = new android.widget.FrameLayout(this);
-        root.addView(Orion.backdrop(this), new android.widget.FrameLayout.LayoutParams(-1, -1));
-        SnowView snow = new SnowView(this);
-        Orion.Row[] sr = new Orion.Row[1];
-        sr[0] = Orion.row(this, "Snowfall", null, SnowView.enabled(this) ? "On" : "Off", null, () -> {
-            SnowView.setEnabled(this, !SnowView.enabled(this));
-            sr[0].set(SnowView.enabled(this) ? "On" : "Off");
-            snow.invalidate();
-        });
-        tools.addView(sr[0].view);
-        LinearLayout look = Orion.group(this, "Appearance");
-        look.addView(Orion.text(this, "Theme", 13, Orion.INK_SOFT, false), Orion.stack(this, 8));
-        look.addView(Orion.segmented(this, Orion.BASE_NAMES, Orion.themeBase(this), i -> {
-            if (importer != null) return;   // never restart the screen during an import
-            Orion.setTheme(this, i, Orion.themeAccent(this));
-            recreate();
-        }), Orion.stack(this, 8));
-        look.addView(Orion.text(this, "Accent color", 13, Orion.INK_SOFT, false), Orion.stack(this, 12));
-        look.addView(Orion.tiles(this, Orion.ACCENT_NAMES, Orion.themeAccent(this), 4, i -> {
-            if (importer != null) return;   // never restart the screen during an import
-            Orion.setTheme(this, Orion.themeBase(this), i);
-            recreate();
-        }), Orion.stack(this, 8));
         LinearLayout about = Orion.group(this, getString(R.string.hub_cat_info));
         about.addView(Orion.text(this, getString((!BuildConfig.LAZY_JIT || Re2Activity.hasBundledAot(this))
                 ? R.string.subtitle_aot : R.string.subtitle_lazy, BuildConfig.VERSION_NAME), 13, Orion.INK, false));
@@ -728,77 +712,67 @@ public class Launcher extends Activity {
 
         LinearLayout page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(dp(28), dp(12), dp(28), dp(12));
+        page.setPadding(dp(20), dp(12), dp(20), dp(24));
+
         LinearLayout top = new LinearLayout(this);
         top.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        top.addView(headerTab("‹  " + getString(R.string.hub_tab_library), false, this::finish));
-        top.addView(headerTab(getString(R.string.home_mods), false, () -> startActivity(
-                new Intent(this, ModsActivity.class).putExtra("game", selected(this)))));
-        top.addView(headerTab(getString(R.string.hub_tab_settings), true, null));
-        top.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
-        top.addView(Orion.text(this, "RE " + selected(this).substring(2), 14, Orion.INK_SOFT, true));
+        top.addView(Orion.round(this, "‹", 40, this::finish));
+        String number = selected(this).substring(2);
+        TextView heading = Orion.text(this, "Resident Evil " + number, 24, Orion.INK, true);
+        heading.setSingleLine(true);
+        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(0, -2, 1f);
+        hp.leftMargin = dp(14);
+        hp.rightMargin = dp(10);
+        top.addView(heading, hp);
+        top.addView(play, new LinearLayout.LayoutParams(dp(150), -2));
         page.addView(top);
 
-        choiceRow(ctl, "pad_icons", "Ikon gamepad", "Xbox", "PlayStation", "Nintendo");
-        deadzoneRow(ctl, "deadzone_l", R.string.deadzone_left);
-        deadzoneRow(ctl, "deadzone_r", R.string.deadzone_right);
-        LinearLayout[] panels = { gfx, vk, ctl, saveGroup, tools, look, about };
-        String[] names = { getString(R.string.o_group_graphics), getString(R.string.o_group_driver),
-                getString(R.string.o_group_controls), getString(R.string.hub_cat_save),
-                getString(R.string.o_group_tools), "Appearance", getString(R.string.hub_cat_info) };
-        LinearLayout rail = new LinearLayout(this);
-        rail.setOrientation(LinearLayout.VERTICAL);
-        categories = new TextView[panels.length];
-        for (int i = 0; i < panels.length; i++) {
-            final int at = i;
-            categories[i] = Orion.button(this, names[i], false, () -> {
-                category = at;
-                for (int k = 0; k < panels.length; k++) {
-                    panels[k].setVisibility(k == at ? View.VISIBLE : View.GONE);
-                    categories[k].setSelected(k == at);
-                    Orion.press(categories[k], k == at ? Orion.AMBER : Orion.CARD, k == at ? 0 : Orion.HAIRLINE, 14);
-                    categories[k].setTextColor(k == at ? Orion.ON_AMBER : Orion.INK);
-                }
-                panels[at].setAlpha(0f);
-                panels[at].setTranslationY(dp(14));
-                panels[at].animate().alpha(1f).translationY(0f).setDuration(280).start();
-            });
-            categories[i].setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-            categories[i].setPadding(dp(10), dp(9), dp(10), dp(9));
-            rail.addView(categories[i], Orion.stack(this, 6));
-            right.addView(panels[i], Orion.stack(this, 0));
-        }
-        ScrollView railScroll = new ScrollView(this);
-        railScroll.setVerticalScrollBarEnabled(false);
-        railScroll.addView(rail);
-        LinearLayout side = new LinearLayout(this);
-        side.setOrientation(LinearLayout.VERTICAL);
-        side.addView(railScroll, new LinearLayout.LayoutParams(-1, 0, 1f));
-        side.addView(play, Orion.stack(this, 8));
-
-        LinearLayout content = new LinearLayout(this);
-        content.setOrientation(LinearLayout.VERTICAL);
         LinearLayout card = Orion.group(this, null);
         card.setPadding(dp(14), dp(10), dp(14), dp(10));
         card.addView(status);
         card.addView(bar, new LinearLayout.LayoutParams(-1, dp(10)));
         card.addView(cancelBtn);
-        content.addView(card, Orion.stack(this, 0));
-        content.addView(right, Orion.stack(this, 10));
+        page.addView(card, Orion.stack(this, 12));
+
+        LinearLayout[][] panels = { { own, gfx }, { fgGroup }, { vk }, { ctl }, { saveGroup }, { tools }, { about } };
+        String[] names = { getString(R.string.o_group_graphics), getString(R.string.fg_title),
+                getString(R.string.o_group_driver), getString(R.string.o_group_controls),
+                getString(R.string.hub_cat_save), getString(R.string.o_group_tools), getString(R.string.hub_cat_info) };
+        LinearLayout tabs = new LinearLayout(this);
+        categories = new TextView[panels.length];
+        for (int i = 0; i < panels.length; i++) {
+            final int at = i;
+            categories[i] = Orion.text(this, names[i], 13, Orion.INK, true);
+            categories[i].setFocusable(true);
+            categories[i].setPadding(dp(14), dp(9), dp(14), dp(9));
+            categories[i].setOnClickListener(v -> {
+                category = at;
+                for (int k = 0; k < panels.length; k++) {
+                    for (View panel : panels[k]) panel.setVisibility(k == at ? View.VISIBLE : View.GONE);
+                    categories[k].setSelected(k == at);
+                    Orion.press(categories[k], k == at ? Orion.AMBER : Orion.CARD, k == at ? 0 : Orion.HAIRLINE, 18);
+                    categories[k].setTextColor(k == at ? Orion.ON_AMBER : Orion.INK);
+                }
+            });
+            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-2, -2);
+            tp.rightMargin = dp(8);
+            tabs.addView(categories[i], tp);
+        }
+        android.widget.HorizontalScrollView tabScroll = new android.widget.HorizontalScrollView(this);
+        tabScroll.setHorizontalScrollBarEnabled(false);
+        tabScroll.addView(tabs);
+        page.addView(tabScroll, Orion.stack(this, 12));
+        for (LinearLayout[] group : panels)
+            for (LinearLayout panel : group) page.addView(panel, Orion.stack(this, 12));
+
         ScrollView scroll = new ScrollView(this);
         scroll.setVerticalScrollBarEnabled(false);
-        scroll.addView(content);
-
-        LinearLayout cols = new LinearLayout(this);
-        cols.setPadding(0, dp(8), 0, 0);
-        LinearLayout.LayoutParams sw = new LinearLayout.LayoutParams(dp(170), -1);
-        sw.rightMargin = dp(18);
-        cols.addView(side, sw);
-        cols.addView(scroll, new LinearLayout.LayoutParams(0, -1, 1f));
-        page.addView(cols, new LinearLayout.LayoutParams(-1, 0, 1f));
-        root.addView(page, new android.widget.FrameLayout.LayoutParams(-1, -1));
-        root.addView(snow, new android.widget.FrameLayout.LayoutParams(-1, -1));
-        categories[Math.min(category, panels.length - 1)].callOnClick();
+        scroll.addView(page);
+        android.widget.FrameLayout root = new android.widget.FrameLayout(this);
+        root.setBackgroundColor(Orion.NIGHT);
+        root.addView(scroll, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        root.addView(new SnowView(this), new android.widget.FrameLayout.LayoutParams(-1, -1));
+        categories[Math.max(0, Math.min(category, panels.length - 1))].callOnClick();
         namesFollowGame(status);
         namesFollowGame(helpView);
         setContentView(root);
@@ -925,10 +899,10 @@ public class Launcher extends Activity {
     private void editShoulders() {
         android.app.Dialog dialog = new android.app.Dialog(this,
                 android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen);
-        SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
+        SharedPreferences prefs = gp();
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Orion.NIGHT);
+        root.setBackgroundColor(0xff0b0c0f);
         android.widget.FrameLayout preview = new android.widget.FrameLayout(this);
         root.addView(preview, new LinearLayout.LayoutParams(-1, 0, 1));
         PadView pad = new PadView(this, "on", PadView.loadPositions(prefs), true);
@@ -988,7 +962,7 @@ public class Launcher extends Activity {
     }
 
     private void startGame() {
-        SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+        SharedPreferences p = gp();
         if (selected(this).equals("re4")) {
             new android.app.AlertDialog.Builder(this).setTitle("Resident Evil 4")
                     .setMessage("Engine RE4 belum tersedia, jadi game belum bisa dijalankan. File, mod, dan save tetap tersimpan di slot RE4.")
@@ -1014,6 +988,7 @@ public class Launcher extends Activity {
         } else {
             i.putExtra("vk_driver", p.getString(VulkanDriverManager.PREF_DRIVER_MODE, "auto"));
         }
+        Look.prefs(this).edit().putLong("played_" + selected(this), System.currentTimeMillis()).apply();
         startActivity(i);
     }
 
@@ -1038,12 +1013,32 @@ public class Launcher extends Activity {
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
-        if (req == REQ_LOSSLESS) {
-            if (res == RESULT_OK && data != null && data.getData() != null) importLossless(data.getData());
-            return;
-        }
         if (req == SaveData.PICK) {
             if (res == RESULT_OK && data != null) SaveData.importFrom(this, data, selected(this), status::setText);
+            return;
+        }
+        if (req == EXPORT_SAVE) {
+            if (res == RESULT_OK && data != null && data.getData() != null)
+                SaveData.exportTo(this, data.getData(), selected(this), status::setText);
+            return;
+        }
+        if (req == PICK_LSFG) {
+            if (res != RESULT_OK || data == null || data.getData() == null) return;
+            Uri dll = data.getData();
+            new Thread(() -> {
+                String msg;
+                try {
+                    FrameGen.importDll(this, dll);
+                    msg = getString(R.string.fg_dll_ready);
+                } catch (Exception e) {
+                    msg = String.valueOf(e.getMessage());
+                }
+                String m = msg;
+                ui.post(() -> {
+                    status.setText(m);
+                    updateSettingButtons();
+                });
+            }, "lsfg-import").start();
             return;
         }
         if (req == EXPORT_LOG && res == RESULT_OK && data != null && data.getData() != null) {
@@ -1090,7 +1085,7 @@ public class Launcher extends Activity {
             new Thread(() -> {
                 try {
                     VulkanDriverManager.CustomDriver drv = VulkanDriverManager.importUri(this, uri);
-                    getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    gp().edit()
                             .putString(VulkanDriverManager.PREF_DRIVER_MODE, "custom:" + drv.id).apply();
                     ui.post(() -> {
                         updateSettingButtons();

@@ -95,6 +95,32 @@ final class SaveData {
         });
     }
 
+    /** Writes the game's saves into a zip the player chose. */
+    static void exportTo(Activity a, Uri to, String game, Consumer<String> done) {
+        new Thread(() -> {
+            String msg;
+            try {
+                File[] files = GameSlots.saves(a, game).listFiles(f -> f.isFile() && f.getName().endsWith(".bin"));
+                if (files == null || files.length == 0) throw new IOException(a.getString(R.string.save_none));
+                try (OutputStream os = a.getContentResolver().openOutputStream(to, "wt")) {
+                    if (os == null) throw new IOException(String.valueOf(to));
+                    java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(os);
+                    for (File f : files) {
+                        z.putNextEntry(new ZipEntry(f.getName()));
+                        Files.copy(f.toPath(), z);
+                        z.closeEntry();
+                    }
+                    z.finish();
+                }
+                msg = a.getString(R.string.save_exported, files.length);
+            } catch (Exception e) {
+                msg = a.getString(R.string.save_export_failed, String.valueOf(e.getMessage()));
+            }
+            String m = msg;
+            a.runOnUiThread(() -> done.accept(m));
+        }, "save-export").start();
+    }
+
     private static void run(Activity a, List<Uri> uris, String game, long account, Consumer<String> done) {
         new Thread(() -> {
             String msg;

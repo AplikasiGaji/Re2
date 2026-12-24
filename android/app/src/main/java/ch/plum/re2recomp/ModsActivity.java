@@ -40,9 +40,11 @@ public class ModsActivity extends Activity {
 
     private int dp(int v) { return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()); }
 
+    @Override protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(Look.wrap(base)); }
+
     @Override protected void onCreate(Bundle b) {
+        Look.apply(this);
         super.onCreate(b);
-        Orion.load(this);
         GamepadFocus.attach(this);
         mods = new ModManager(Launcher.userDir(this), Launcher.gameDir(this));
 
@@ -77,7 +79,7 @@ public class ModsActivity extends Activity {
         detail = pane(panes, 1.4f);
         col.addView(panes, new LinearLayout.LayoutParams(-1, 0, 1f));
         android.widget.FrameLayout root = new android.widget.FrameLayout(this);
-        root.setBackgroundColor(0xFF262626);
+        root.setBackgroundColor(Orion.NIGHT);
         root.addView(col, new android.widget.FrameLayout.LayoutParams(-1, -1));
         root.addView(new SnowView(this), new android.widget.FrameLayout.LayoutParams(-1, -1));
         setContentView(root);
@@ -97,7 +99,7 @@ public class ModsActivity extends Activity {
         b.setAllCaps(false);
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         b.setTextColor(Orion.INK);
-        Orion.press(b, 0x22FFFFFF, 0x38FFFFFF, 14);
+        Orion.press(b, Orion.SURFACE_HI, 0, 14);
         b.setOnClickListener(v -> r.run());
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -2, 1f);
         p.setMargins(dp(3), dp(4), dp(3), 0);
@@ -148,7 +150,7 @@ public class ModsActivity extends Activity {
           if (byCategory) {
               TextView head = Orion.text(this, (open ? "\u25BC  " : "\u25B6  ") + key + "  (" + g.getValue().size() + ")", 14, Orion.INK, true);
               head.setPadding(dp(10), dp(10), dp(10), dp(10));
-              head.setBackgroundColor(0xFF3A3A3A);
+              head.setBackgroundColor(Orion.SURFACE_HI);
               head.setOnClickListener(v -> {
                   if (!closed.remove(key)) closed.add(key);
                   render(shownMods, shownConflicts);

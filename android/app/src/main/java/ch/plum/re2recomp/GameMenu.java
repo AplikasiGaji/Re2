@@ -29,7 +29,7 @@ import ch.plum.re2recomp.hud.PowerPlan;
  * Everything but resolution and graphics preset applies at once and is remembered.
  */
 final class GameMenu extends FrameLayout {
-    enum Page { MAIN, DISPLAY, COLOUR, FRAMES, HUD, POWER, CONTROLS }
+    enum Page { MAIN, DISPLAY, COLOUR, FRAMES, HUD, POWER, CONTROLS, FRAMEGEN }
 
     private final Re2Activity game;
     private final SharedPreferences prefs;
@@ -57,8 +57,7 @@ final class GameMenu extends FrameLayout {
 
         panel = new LinearLayout(c);
         panel.setOrientation(LinearLayout.VERTICAL);
-        float d = c.getResources().getDisplayMetrics().density;
-        panel.setBackground(GlassPainter.drawable(24, 0.62f, d));
+        panel.setBackground(Orion.pill((Orion.NIGHT & 0x00FFFFFF) | 0xF0000000, Orion.HAIRLINE, 24, c));
         panel.setPadding(Orion.dp(c, 12), Orion.dp(c, 8), Orion.dp(c, 12), Orion.dp(c, 10));
         panel.setClickable(true); // swallows taps so the scrim does not close the menu
 
@@ -108,6 +107,7 @@ final class GameMenu extends FrameLayout {
             case HUD: hud(c); break;
             case POWER: power(c); break;
             case CONTROLS: controls(c); break;
+            case FRAMEGEN: frameGen(c); break;
         }
     }
 
@@ -134,6 +134,7 @@ final class GameMenu extends FrameLayout {
             case HUD: return game.getString(R.string.o_hud);
             case POWER: return game.getString(R.string.o_power);
             case CONTROLS: return game.getString(R.string.o_touch_controls);
+            case FRAMEGEN: return game.getString(R.string.fg_title);
             default: return game.getString(R.string.app_name);
         }
     }
@@ -145,10 +146,11 @@ final class GameMenu extends FrameLayout {
     private void main(Context c) {
         LinearLayout g = Orion.group(c, null);
         g.addView(Orion.row(c, c.getString(R.string.o_display), null, null, chevron(c), () -> open(Page.DISPLAY)).view);
+        g.addView(Orion.row(c, c.getString(R.string.fg_title), null, frameGenSummary(c), chevron(c), () -> open(Page.FRAMEGEN)).view);
         g.addView(Orion.row(c, c.getString(R.string.o_hud), null, hudSummary(c), chevron(c), () -> open(Page.HUD)).view);
         g.addView(Orion.row(c, c.getString(R.string.o_power), null, null, chevron(c), () -> open(Page.POWER)).view);
         g.addView(Orion.row(c, c.getString(R.string.o_touch_controls), null, touchLabel(c, game.touchMode()), chevron(c), () -> open(Page.CONTROLS)).view);
-        g.addView(Orion.row(c, "Snowfall", null, SnowView.enabled(c) ? "On" : "Off", null, () -> {
+        g.addView(Orion.row(c, c.getString(R.string.set_snow), null, c.getString(SnowView.enabled(c) ? R.string.o_on : R.string.o_off), null, () -> {
             SnowView.setEnabled(c, !SnowView.enabled(c));
             open(Page.MAIN);
         }).view);
@@ -202,15 +204,55 @@ final class GameMenu extends FrameLayout {
         next.addView(gl);
         next.addView(Orion.segmented(c, new String[]{c.getString(R.string.o_low), c.getString(R.string.o_balanced), c.getString(R.string.o_high)}, gi,
                 i -> prefs.edit().putString(Launcher.PREF_PRESET, gp[i]).apply()), withMargin(c, 8, 0, 8, 8));
-        int fg = prefs.getInt(Launcher.PREF_FRAMEGEN, 0);
-        TextView fl = Orion.text(c, "Frame generation", 13, Orion.INK_SOFT, false);
-        fl.setPadding(Orion.dp(c, 14), Orion.dp(c, 6), 0, Orion.dp(c, 4));
-        next.addView(fl);
-        next.addView(Orion.segmented(c, new String[]{c.getString(R.string.o_off), "2×", "3×", "4×"}, fg < 2 ? 0 : fg - 1,
-                i -> prefs.edit().putInt(Launcher.PREF_FRAMEGEN, i == 0 ? 0 : i + 1).apply()), withMargin(c, 8, 0, 8, 8));
-        next.addView(Orion.segmented(c, new String[]{"win-fg", "LSFG (belum aktif)"}, prefs.getInt("fg_engine", 0),
-                i -> prefs.edit().putInt("fg_engine", i).apply()), withMargin(c, 8, 0, 8, 8));
         add(next, 10);
+    }
+
+    // ---- frame generation -------------------------------------------------------------------------------------
+
+    private String frameGenSummary(Context c) {
+        int m = FrameGen.multiplier(prefs);
+        return m < 2 ? c.getString(R.string.o_off) : m + "×";
+    }
+
+    /** LSFG changes at once; win-fg is put into Vulkan when the game starts, so its choice waits for the next start. */
+    private void frameGen(Context c) {
+        boolean live = game.lsfgRun();
+        int fg = FrameGen.multiplier(prefs);
+        LinearLayout g = Orion.group(c, live ? null : c.getString(R.string.o_next_start));
+        TextView fl = Orion.text(c, c.getString(R.string.fg_frames), 13, Orion.INK_SOFT, false);
+        fl.setPadding(Orion.dp(c, 14), Orion.dp(c, 8), 0, Orion.dp(c, 4));
+        g.addView(fl);
+        g.addView(Orion.segmented(c, new String[]{c.getString(R.string.o_off), "2×", "3×", "4×"}, fg < 2 ? 0 : Math.min(3, fg - 1), i -> {
+            int m = i == 0 ? 0 : i + 1;
+            if (live) game.setFrameGen(m, FrameGen.flow(prefs), FrameGen.light(prefs));
+            else prefs.edit().putInt(Launcher.PREF_FRAMEGEN, m).apply();
+        }), withMargin(c, 8, 0, 8, 8));
+        if (live) {
+            String[] flows = {"25 %", "50 %", "75 %", "100 %"};
+            TextView tl = Orion.text(c, c.getString(R.string.fg_flow_title), 13, Orion.INK_SOFT, false);
+            tl.setPadding(Orion.dp(c, 14), Orion.dp(c, 6), 0, Orion.dp(c, 4));
+            g.addView(tl);
+            g.addView(Orion.segmented(c, flows, Math.max(0, Math.min(3, FrameGen.flow(prefs) / 25 - 1)),
+                    i -> game.setFrameGen(FrameGen.multiplier(prefs), (i + 1) * 25, FrameGen.light(prefs))),
+                    withMargin(c, 8, 0, 8, 8));
+            g.addView(Orion.switchRow(c, c.getString(R.string.fg_light_title), c.getString(R.string.fg_light_desc),
+                    FrameGen.light(prefs), on -> game.setFrameGen(FrameGen.multiplier(prefs), FrameGen.flow(prefs), on)).view);
+        }
+        add(g, 2);
+        TextView note = Orion.text(c, c.getString(live ? R.string.fg_note : R.string.fg_note_winfg), 11, Orion.INK_FAINT, false);
+        note.setPadding(Orion.dp(c, 6), Orion.dp(c, 4), Orion.dp(c, 6), 0);
+        add(note, 8);
+        if (live) {
+            Orion.Row state = Orion.row(c, c.getString(R.string.fg_state), null, game.frameGenStatus(), null, null);
+            add(state.view, 6);
+            tick = new Runnable() {
+                @Override public void run() {
+                    state.set(game.frameGenStatus());
+                    ticker.postDelayed(this, 500);
+                }
+            };
+            ticker.post(tick);
+        }
     }
 
     private LinearLayout.LayoutParams withMargin(Context c, int l, int t, int r, int b) {

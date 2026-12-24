@@ -4,7 +4,6 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
-import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.Typeface;
@@ -21,66 +20,54 @@ import android.widget.LinearLayout;
 import android.widget.SeekBar;
 import android.widget.TextView;
 
-import java.util.Random;
 
 /**
- * The look of Orion Emu for RE2's launcher and in-game menu: black night, amber accent, Inter type and dark glass panes.
- * Colours are Orion's own (ui/Glass.kt); the widgets are plain Views so that the app needs no Compose.
+ * The widgets of the launcher and the in-game menu: flat rounded cards in one of several themes with a chosen accent.
+ * Plain Views, so that the app needs no Compose.
  */
 final class Orion {
-    /* Palette and accents follow Machlator (Theme.kt). Set by load() before a screen makes its views. */
-    static int NIGHT = 0xFF101216;
-    static int CARD = 0xFF191C22;
+    /* The palette, set by theme() before a screen is built. The names are from the first (amber) look. */
+    static int NIGHT = 0xFF101216;          // page
+    static int CARD = 0xFF191C22;           // surface
     static int SURFACE_HI = 0xFF242830;
     static int HAIRLINE = 0xFF2D323C;
-    static int AMBER = 0xFF9A8CFF;        // the accent
+    static int INK = 0xFFF3F5F8;
+    static int INK_SOFT = 0xFFA7AFBD;
+    static int INK_FAINT = 0xFF7F8796;
+    static int AMBER = 0xFF9A8CFF;          // accent
     static int AMBER_LIGHT = 0xFF9A8CFF;
     static int AMBER_DEEP = 0xFF9A8CFF;
-    static int ON_AMBER = 0xFF101116;     // text on the accent
-    static final int INK = 0xFFF3F5F8;
-    static final int INK_SOFT = 0xFFA7AFBD;
-    static final int INK_FAINT = 0xFF7F8796;
-    static final int DANGER = 0xFFFF7482;
+    static int ACCENT_SOFT = 0xFF35324F;
+    static int ON_AMBER = 0xFF101116;
+    static int DANGER = 0xFFFF7482;
+    static int OK = 0xFF4FD59A;
+    static int WARN = 0xFFFFBE5C;
 
-    static final String PREF_BASE = "theme_base";     // 0 dark, 1 black (OLED)
-    static final String PREF_ACCENT = "theme_accent";
-    static final String[] BASE_NAMES = { "Dark", "Black" };
-    static final String[] ACCENT_NAMES = { "Violet", "Blue", "Teal", "Green", "Amber", "Coral", "Mono", "Phone" };
-    private static final int[] ACCENTS = { 0xFF9A8CFF, 0xFF5CB0FF, 0xFF45D3C2, 0xFF74D98F, 0xFFFFC05A, 0xFFFF8A78, 0xFFECEEF2 };
-
-    private static android.content.SharedPreferences prefs(Context c) {
-        return c.getSharedPreferences(Launcher.PREFS, Context.MODE_PRIVATE);
+    static void theme(Context c) {
+        boolean light = Look.light(c);
+        int base = Look.prefs(c).getInt(Look.PREF_THEME, 0);
+        if (light) {
+            NIGHT = 0xFFF3F4F7; CARD = 0xFFFFFFFF; SURFACE_HI = 0xFFE7E9EE; HAIRLINE = 0xFFDADDE4;
+            INK = 0xFF14161B; INK_SOFT = 0xFF565E6C; INK_FAINT = 0xFF6F7785;
+            OK = 0xFF0B7A4B; WARN = 0xFF8D5A00; DANGER = 0xFFC22338;
+        } else {
+            boolean black = base == 1;
+            NIGHT = black ? 0xFF000000 : 0xFF101216; CARD = black ? 0xFF101114 : 0xFF191C22;
+            SURFACE_HI = black ? 0xFF1C1E23 : 0xFF242830; HAIRLINE = black ? 0xFF26292F : 0xFF2D323C;
+            INK = 0xFFF3F5F8; INK_SOFT = 0xFFA7AFBD; INK_FAINT = 0xFF7F8796;
+            OK = 0xFF4FD59A; WARN = 0xFFFFBE5C; DANGER = 0xFFFF7482;
+        }
+        AMBER = AMBER_DEEP = AMBER_LIGHT = Look.accent(c, Look.prefs(c).getInt(Look.PREF_ACCENT, 0), light);
+        ACCENT_SOFT = mix(AMBER, CARD, light ? 0.16f : 0.22f);
+        ON_AMBER = (Color.red(AMBER) * 299 + Color.green(AMBER) * 587 + Color.blue(AMBER) * 114) / 1000 > 140
+                ? 0xFF101116 : 0xFFFFFFFF;
     }
 
-    static int themeBase(Context c) { return prefs(c).getInt(PREF_BASE, 0) == 1 ? 1 : 0; }
-
-    static int themeAccent(Context c) {
-        int a = prefs(c).getInt(PREF_ACCENT, 0);
-        return a >= 0 && a < ACCENT_NAMES.length ? a : 0;
+    static int mix(int top, int under, float k) {
+        return Color.rgb(Math.round(Color.red(top) * k + Color.red(under) * (1 - k)),
+                Math.round(Color.green(top) * k + Color.green(under) * (1 - k)),
+                Math.round(Color.blue(top) * k + Color.blue(under) * (1 - k)));
     }
-
-    static void setTheme(Context c, int base, int accent) {
-        prefs(c).edit().putInt(PREF_BASE, base).putInt(PREF_ACCENT, accent).apply();
-        load(c);
-    }
-
-    static void load(Context c) {
-        boolean black = themeBase(c) == 1;
-        NIGHT = black ? 0xFF000000 : 0xFF101216;
-        CARD = black ? 0xFF101114 : 0xFF191C22;
-        SURFACE_HI = black ? 0xFF1C1E23 : 0xFF242830;
-        HAIRLINE = black ? 0xFF26292F : 0xFF2D323C;
-        int i = themeAccent(c);
-        int accent;
-        if (i < ACCENTS.length) accent = ACCENTS[i];
-        else if (android.os.Build.VERSION.SDK_INT >= 31) accent = c.getColor(android.R.color.system_accent1_200);
-        else accent = ACCENTS[0];
-        AMBER = AMBER_LIGHT = AMBER_DEEP = accent;
-        ON_AMBER = 0xFF101116;
-    }
-
-    /** [color] with another opacity (0..255). */
-    static int alpha(int color, int a) { return (color & 0x00FFFFFF) | (a << 24); }
 
     private Orion() {}
 
@@ -112,7 +99,7 @@ final class Orion {
         v.setOnTouchListener((view, e) -> {
             int a = e.getActionMasked();
             if (a == MotionEvent.ACTION_DOWN && view.isEnabled())
-                view.animate().scaleX(0.96f).scaleY(0.96f).setDuration(110).setInterpolator(EASE).start();
+                view.animate().scaleX(0.93f).scaleY(0.93f).setDuration(90).setInterpolator(null).start();
             else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL)
                 GamepadFocus.scale(view, view.isFocused() ? 1.05f : 1f);
             return false;
@@ -124,58 +111,21 @@ final class Orion {
         Context c = v.getContext();
         GradientDrawable shape = pill(fill, stroke, radiusDp, c);
         GradientDrawable mask = pill(Color.WHITE, 0, radiusDp, c);
-        v.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), shape, mask));
+        v.setBackground(new RippleDrawable(ColorStateList.valueOf((INK & 0x00FFFFFF) | 0x26000000), shape, mask));
     }
 
-    /** The library's look behind the other screens: the selected game's art, dimmed, under a gradient. */
+    /** The page behind the other screens: the flat background colour of the theme. */
     static View backdrop(Context c) {
-        FrameLayout f = new FrameLayout(c);
-        f.setBackgroundColor(NIGHT);
-        String game = Launcher.selected(c);
-        java.io.File cover = new java.io.File(c.getExternalFilesDir(null), "covers/" + game + ".jpg");
-        android.graphics.Bitmap art = cover.isFile() ? android.graphics.BitmapFactory.decodeFile(cover.getPath())
-                : game.equals("re3") ? android.graphics.BitmapFactory.decodeResource(c.getResources(), R.drawable.cover_re3) : null;
-        if (art != null) {
-            android.widget.ImageView image = new android.widget.ImageView(c);
-            image.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
-            image.setImageBitmap(art);
-            image.setAlpha(0.45f);
-            if (android.os.Build.VERSION.SDK_INT >= 31)
-                image.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(18f, 18f, Shader.TileMode.CLAMP));
-            f.addView(image, new FrameLayout.LayoutParams(-1, -1));
-        }
-        View shade = new View(c);
-        shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.BL_TR,
-                new int[] { alpha(NIGHT, 0xF2), alpha(NIGHT, 0xCC), alpha(AMBER, 0x33) }));
-        f.addView(shade, new FrameLayout.LayoutParams(-1, -1));
-        return f;
-    }
-
-    static final android.view.animation.Interpolator EASE = new android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f);
-
-    /** Masuk halus saat pertama tampil: memudar sambil naik. */
-    static void enter(View v) {
-        v.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-            @Override public void onViewAttachedToWindow(View view) {
-                view.removeOnAttachStateChangeListener(this);
-                view.setAlpha(0f);
-                view.setTranslationY(dp(view.getContext(), 14));
-                view.animate().alpha(1f).translationY(0f).setDuration(280).setInterpolator(EASE).start();
-            }
-            @Override public void onViewDetachedFromWindow(View view) {}
-        });
+        View v = new View(c);
+        v.setBackgroundColor(NIGHT);
+        return v;
     }
 
     /** A titled group of rows on a card, as Orion's SettingsGroup. */
     static LinearLayout group(Context c, CharSequence title) {
         LinearLayout g = new LinearLayout(c);
         g.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable glass = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[] { 0xD92A2F3A, 0xC7191C22, 0xCC15171D });
-        glass.setCornerRadius(dp(c, 18));
-        glass.setStroke(Math.max(1, dp(c, 1)), 0x33FFFFFF);
-        g.setBackground(glass);
-        enter(g);
+        g.setBackground(pill(CARD, HAIRLINE, 20, c));
         g.setPadding(dp(c, 4), dp(c, 4), dp(c, 4), dp(c, 4));
         if (title != null) {
             TextView t = text(c, title.toString().toUpperCase(), 11, INK_FAINT, true);
@@ -242,10 +192,10 @@ final class Orion {
         @Override protected void onMeasure(int w, int h) { setMeasuredDimension(dp(getContext(), 48), dp(getContext(), 28)); }
         @Override protected void onDraw(Canvas c) {
             float w = getWidth(), h = getHeight();
-            p.setColor(on ? AMBER_DEEP : 0x33FFFFFF);
+            p.setColor(on ? AMBER : SURFACE_HI);
             box.set(0, 0, w, h);
             c.drawRoundRect(box, h / 2, h / 2, p);
-            p.setColor(Color.WHITE);
+            p.setColor(on ? ON_AMBER : INK_FAINT);
             float r = h / 2 - dp(getContext(), 3);
             c.drawCircle(on ? w - h / 2 : h / 2, h / 2, r, p);
         }
@@ -263,7 +213,7 @@ final class Orion {
     static LinearLayout segmented(Context c, String[] labels, int selected, Change<Integer> cb) {
         LinearLayout l = new LinearLayout(c);
         l.setOrientation(LinearLayout.HORIZONTAL);
-        l.setBackground(pill(0x40000000, HAIRLINE, 19, c));
+        l.setBackground(pill(SURFACE_HI, 0, 19, c));
         l.setPadding(dp(c, 3), dp(c, 3), dp(c, 3), dp(c, 3));
         final TextView[] cells = new TextView[labels.length];
         for (int i = 0; i < labels.length; i++) {
@@ -304,11 +254,11 @@ final class Orion {
             t.setGravity(Gravity.CENTER);
             t.setSingleLine(true);
             t.setPadding(dp(c, 4), dp(c, 10), dp(c, 4), dp(c, 10));
-            t.setBackground(i == selected ? pill(AMBER, 0, 12, c) : pill(0x14FFFFFF, HAIRLINE, 12, c));
+            t.setBackground(i == selected ? pill(AMBER, 0, 12, c) : pill(SURFACE_HI, 0, 12, c));
             final int at = i;
             t.setOnClickListener(v -> {
                 for (int k = 0; k < cells.length; k++) {
-                    cells[k].setBackground(k == at ? pill(AMBER, 0, 12, c) : pill(0x14FFFFFF, HAIRLINE, 12, c));
+                    cells[k].setBackground(k == at ? pill(AMBER, 0, 12, c) : pill(SURFACE_HI, 0, 12, c));
                     cells[k].setTextColor(k == at ? ON_AMBER : INK);
                 }
                 if (cb != null) cb.on(at);
@@ -345,7 +295,7 @@ final class Orion {
         bar.setProgress(at);
         bar.setProgressTintList(ColorStateList.valueOf(AMBER));
         bar.setThumbTintList(ColorStateList.valueOf(AMBER_LIGHT));
-        bar.setProgressBackgroundTintList(ColorStateList.valueOf(0x33FFFFFF));
+        bar.setProgressBackgroundTintList(ColorStateList.valueOf(SURFACE_HI));
         bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar s, int v, boolean user) {
                 if (format != null) format.on(v);
@@ -380,7 +330,7 @@ final class Orion {
         b.setGravity(Gravity.CENTER);
         b.setSingleLine(true);
         b.setPadding(dp(c, 18), dp(c, 13), dp(c, 18), dp(c, 13));
-        if (primary) press(b, AMBER, 0, 14); else press(b, SURFACE_HI, HAIRLINE, 14);
+        if (primary) press(b, AMBER, 0, 24); else press(b, SURFACE_HI, 0, 24);
         b.setOnClickListener(v -> { if (b.isEnabled() && onClick != null) onClick.run(); });
         return b;
     }
@@ -394,7 +344,7 @@ final class Orion {
     static TextView round(Context c, String glyph, int sizeDp, Runnable onClick) {
         TextView b = text(c, glyph, 16, INK, true);
         b.setGravity(Gravity.CENTER);
-        press(b, 0x73000000, 0x38FFFFFF, sizeDp / 2f);
+        press(b, SURFACE_HI, 0, sizeDp / 2f);
         b.setLayoutParams(new LinearLayout.LayoutParams(dp(c, sizeDp), dp(c, sizeDp)));
         b.setOnClickListener(v -> onClick.run());
         return b;
@@ -411,7 +361,7 @@ final class Orion {
     }
 
     static Typeface face(Context c, boolean bold) {
-        return Typeface.create(bold ? "sans-serif" : "sans-serif-medium", bold ? Typeface.BOLD : Typeface.NORMAL);
+        return bold ? Typeface.create("sans-serif", Typeface.BOLD) : Typeface.create("sans-serif", Typeface.NORMAL);
     }
 
 }

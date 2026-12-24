@@ -162,13 +162,28 @@ public class Re2Activity extends SDLActivity {
     static native void nativeSetFpsLimit(int fps);
     static native int nativeGetFpsLimit();
     static native long[] nativePresentStamps(long since);
+    static native void nativeSetFrameGen(int multiplier, int flow, boolean light);
+    static native void nativeSetDisplayHz(float hz);
+    static native String nativeFrameGenStatus();
+
+    private boolean lsfgRun;
+    private int fgMultiplier;
+    private GyroAim gyro;
+
+    private String gameId() {
+        return this instanceof Re7Activity ? "re7" : this instanceof Re3Activity ? "re3" : "re2";
+    }
+
+    @Override protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(Look.wrap(base)); }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        Orion.load(this);
         if (mSurface == null) return;
         android.content.Intent in = getIntent();
-        SharedPreferences prefs = getSharedPreferences(Launcher.PREFS, MODE_PRIVATE);
+        SharedPreferences prefs = GamePrefs.of(this, gameId());
+        Orion.theme(this);
+        lsfgRun = FrameGen.lsfg(this, prefs);
+        fgMultiplier = FrameGen.multiplier(prefs);
         touchMode = (in != null && in.hasExtra("touch_mode")) ? in.getStringExtra("touch_mode") : prefs.getString(Launcher.PREF_TOUCH, "auto");
         if (mLayout != null) {
             gamePrefs = prefs;
@@ -239,9 +254,23 @@ public class Re2Activity extends SDLActivity {
         if (perfMode) fpsCap = 0;                      // no limit; the in-game menu can still set one
         if (prefs.contains(PREF_LIVE_FPS)) fpsCap = prefs.getInt(PREF_LIVE_FPS, fpsCap);
         nativeSetenv("W64_FPS_CAP", String.valueOf(fpsCap));
-        nativeSetenv("W64_DEADZONE_L", String.valueOf(prefs.getInt("deadzone_l", 0)));
-        nativeSetenv("W64_DEADZONE_R", String.valueOf(prefs.getInt("deadzone_r", 0)));
-        nativeSetenv("W64_FRAMEGEN", String.valueOf(prefs.getInt(Launcher.PREF_FRAMEGEN, 0)));
+        nativeSetenv("W64_FG_ENGINE", lsfgRun ? "lsfg" : "winfg");
+        nativeSetenv("W64_FRAMEGEN", String.valueOf(lsfgRun ? 0 : fgMultiplier));
+        if (lsfgRun) {
+            nativeSetenv("W64_LSFG_DLL", FrameGen.dll(this).getAbsolutePath());
+            nativeSetenv("W64_LSFG_CACHE", FrameGen.cache(this).getAbsolutePath());
+            nativeSetenv("W64_LSFG_MULT", String.valueOf(fgMultiplier));
+            nativeSetenv("W64_LSFG_FLOW", String.valueOf(FrameGen.flow(prefs)));
+            nativeSetenv("W64_LSFG_PERF", FrameGen.light(prefs) ? "1" : "0");
+            nativeSetenv("W64_DISPLAY_HZ", String.valueOf(Math.round(maxRefresh())));
+        }
+        int cpus = prefs.getInt(Launcher.PREF_CPUS, 0);
+        if (cpus > 0) nativeSetenv("W64_MAX_CPUS", String.valueOf(Math.min(cpus, Runtime.getRuntime().availableProcessors())));
+        int upscale = prefs.getInt(Launcher.PREF_UPSCALE, -1);
+        if (upscale >= 0) nativeSetenv("HP_RE2_FSR", String.valueOf(upscale));
+        if (prefs.getBoolean(Launcher.PREF_GYRO, false)) {
+            gyro = new GyroAim(this, prefs.getInt(Launcher.PREF_GYRO_SENS, 5), () -> menu != null && menu.isOpen());
+        }
         /* Performance mode: every CPU core, interlaced rendering (much less GPU work, slightly softer picture)
          * and more shader compiler threads. Runs hotter. Off by default. */
         if (perfMode) {
@@ -250,6 +279,9 @@ public class Re2Activity extends SDLActivity {
             nativeSetenv("W64_PERF", "1");
             nativeSetenv("W64_GFX_PRESET", "low");
             nativeSetenv("HP_RE2_FSR", "4");           // FidelityFX "Performance": renders at half width and height
+        }
+        if (lsfgRun) {
+            try { nativeSetDisplayHz(maxRefresh()); } catch (UnsatisfiedLinkError ignored) { }
         }
         android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
         /* Most 120 Hz OLED panels reject 30 Hz and fall back to 120 Hz; request 60 Hz (exact 2x divider) for 30 FPS. */
@@ -333,6 +365,16 @@ public class Re2Activity extends SDLActivity {
         return super.dispatchGenericMotionEvent(event);
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        if (gyro != null) gyro.start();
+    }
+
+    @Override protected void onPause() {
+        if (gyro != null) gyro.stop();
+        super.onPause();
+    }
+
     @Override protected void onDestroy() {
         bootHandler.removeCallbacks(bootPoll);
         bootHandler.removeCallbacks(goalTick);
@@ -352,9 +394,16 @@ public class Re2Activity extends SDLActivity {
             hudView.setGpu((android.os.Build.SOC_MANUFACTURER + " " + android.os.Build.SOC_MODEL).trim());
         }
         hudView.setPump(() -> { pumpFrames(); return Unit.INSTANCE; });
-        /* what this run really has: the native side sets W64_FRAMEGEN_ACTIVE once the layer is in the Vulkan instance */
-        final int fgAsked = prefs.getInt(Launcher.PREF_FRAMEGEN, 0);
+        /* what this run really has: LSFG reports its own state; for win-fg the native side sets W64_FRAMEGEN_ACTIVE once
+         * the layer is in the Vulkan instance */
+        final int fgAsked = FrameGen.multiplier(prefs);
         hudView.setFrameGen(() -> {
+            if (lsfgRun) {
+                String state = frameGenStatus();
+                if (state.startsWith("on: ") && state.endsWith("x"))
+                    return new float[] { 5, Float.parseFloat(state.substring(4, state.length() - 1)), 0, 0, 0 };
+                return new float[] { state.equals("off") ? 1 : 3, 0, 0, 0, 0 };
+            }
             String on = android.system.Os.getenv("W64_FRAMEGEN_ACTIVE");
             if (on != null) return new float[] { 5, Float.parseFloat(on), 0, 0, 0 };
             return new float[] { fgAsked < 2 ? 1 : 3, 0, 0, 0, 0 };
@@ -432,15 +481,49 @@ public class Re2Activity extends SDLActivity {
 
     private boolean perfMode;
 
-    /** Refresh rate to ask the display for; in performance mode without a limit, the fastest it has. */
-    private float refreshFor(int fps) {
-        if (fps > 0) return fps <= 30 ? 60f : (float) fps;
-        float max = 0f;
-        if (perfMode)
-            for (android.view.Display.Mode m : getWindowManager().getDefaultDisplay().getSupportedModes())
-                max = Math.max(max, m.getRefreshRate());
+    private float maxRefresh() {
+        float max = 60f;
+        for (android.view.Display.Mode m : getWindowManager().getDefaultDisplay().getSupportedModes())
+            max = Math.max(max, m.getRefreshRate());
         return max;
     }
+
+    /**
+     * Refresh rate to ask the display for; in performance mode without a limit, the fastest it has. Generated frames need
+     * room of their own, so frame generation asks for the limit times the multiplier.
+     */
+    private float refreshFor(int fps) {
+        if (fps > 0) {
+            float want = fps <= 30 ? 60f : (float) fps;
+            if (fgMultiplier >= 2) want = Math.max(want, Math.min(maxRefresh(), fps * (float) fgMultiplier));
+            return want;
+        }
+        return perfMode || fgMultiplier >= 2 ? maxRefresh() : 0f;
+    }
+
+    boolean lsfgRun() { return lsfgRun; }
+
+    String frameGenStatus() {
+        try {
+            String s = nativeFrameGenStatus();
+            return s == null ? "off" : s;
+        } catch (UnsatisfiedLinkError e) {
+            return "off";
+        }
+    }
+
+    /** LSFG changes while the game runs; the choice is also remembered. */
+    void setFrameGen(int multiplier, int flow, boolean light) {
+        fgMultiplier = multiplier;
+        gamePrefs.edit().putInt(Launcher.PREF_FRAMEGEN, multiplier).putInt(FrameGen.PREF_FLOW, flow)
+                .putBoolean(FrameGen.PREF_PERF, light).apply();
+        try { nativeSetFrameGen(multiplier, flow, light); } catch (UnsatisfiedLinkError ignored) { }
+        android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
+        lp.preferredRefreshRate = refreshFor(fpsLimit());
+        getWindow().setAttributes(lp);
+    }
+
+    SharedPreferences gamePrefs() { return gamePrefs; }
 
     boolean perfMode() { return perfMode; }
 
