@@ -57,3 +57,7 @@ Building the Android APK fetches and links the following open-source third-party
 Reads ZIP and RAR data packs. https://github.com/omicronapps/7-Zip-JBinding-4Android
 7-Zip and 7-Zip-JBinding are LGPL-2.1 or later; the RAR code carries the unRAR restriction
 (it must not be used to recreate the RAR compression algorithm).
+
+## win-fg
+
+Frame generation layer by The412Banner, MIT, https://github.com/The412Banner/win-fg (built from source, tag v0.3.0). Its optical flow adapts AMD FidelityFX FSR3 (MIT).
