@@ -299,7 +299,7 @@ public class Launcher extends Activity {
         fpsBtn.setText(getString(R.string.setting_fps, fpsLabel(fps)));
         int fg = p.getInt(PREF_FRAMEGEN, 0);
         fgBtn.setText(getString(R.string.fg_multiplier, fg < 2 ? getString(R.string.o_off) : fg + "×"));
-        boolean lsfg = "lsfg".equals(p.getString(FrameGen.PREF_ENGINE, "winfg"));
+        boolean lsfg = "lsfg".equals(FrameGen.engine(p));
         engineBtn.setText(getString(R.string.fg_engine, lsfg ? "LSFG (Lossless Scaling)" : "win-fg"));
         flowBtn.setText(getString(R.string.fg_flow, FrameGen.flow(p)));
         lightBtn.setText(getString(R.string.fg_light, getString(FrameGen.light(p) ? R.string.o_on : R.string.o_off)));
@@ -583,7 +583,7 @@ public class Launcher extends Activity {
         LinearLayout fgGroup = Orion.group(this, getString(R.string.fg_title));
         engineBtn = settingRow(fgGroup, () -> {
             SharedPreferences p = gp();
-            boolean lsfg = "lsfg".equals(p.getString(FrameGen.PREF_ENGINE, "winfg"));
+            boolean lsfg = "lsfg".equals(FrameGen.engine(p));
             p.edit().putString(FrameGen.PREF_ENGINE, lsfg ? "winfg" : "lsfg").apply();
             updateSettingButtons();
         });

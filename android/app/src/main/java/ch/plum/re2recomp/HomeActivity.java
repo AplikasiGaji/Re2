@@ -232,8 +232,16 @@ public class HomeActivity extends Activity {
 
     private void go(int to) {
         if (to == destination) return;
+        int from = destination;
         destination = to;
         rebuild();
+        // page transition as in Machlator: the new page slides in from the side of its tab and fades up
+        View scroll = root.findViewWithTag("scroll");
+        if (scroll == null) return;
+        scroll.setAlpha(0f);
+        scroll.setTranslationX(to > from ? dp(32) : -dp(32));
+        scroll.animate().alpha(1f).translationX(0f).setDuration(280)
+                .setInterpolator(new android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)).start();
     }
 
     private LinearLayout header(LinearLayout into, String heading, String sub) {

@@ -28,7 +28,16 @@ final class FrameGen {
     static boolean hasDll(Context c) { return dll(c).isFile(); }
 
     static boolean lsfg(Context c, SharedPreferences p) {
-        return "lsfg".equals(p.getString(PREF_ENGINE, "winfg")) && hasDll(c);
+        return "lsfg".equals(engine(p)) && hasDll(c);
+    }
+
+    /** Older builds stored the engine as a number (0 win-fg, 1 LSFG); reading that as text crashed. */
+    static String engine(SharedPreferences p) {
+        Object v = p.getAll().get(PREF_ENGINE);
+        if (v instanceof String) return (String) v;
+        String s = Integer.valueOf(1).equals(v) ? "lsfg" : "winfg";
+        if (v != null) p.edit().putString(PREF_ENGINE, s).apply();
+        return s;
     }
 
     static int multiplier(SharedPreferences p) { return p.getInt(Launcher.PREF_FRAMEGEN, 0); }
