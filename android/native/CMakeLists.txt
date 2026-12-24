@@ -70,4 +70,4 @@ set_target_properties(re2_lsfg PROPERTIES CXX_STANDARD 17)
 target_include_directories(re2_lsfg PRIVATE ${LSFG} ${DXBC}/include/dxbc ${DXBC}/include/spirv ${DXBC}/include/util ${DXBC}/include/dxvk)
 target_compile_options(re2_lsfg PRIVATE -O2 -fexceptions -frtti -fvisibility=hidden -w -DNDEBUG -DVK_NO_PROTOTYPES=1
     -DVK_USE_PLATFORM_ANDROID_KHR -include ${LSFG}/lsfg_log_redirect.h)
-target_link_libraries(re2_lsfg PRIVATE log)
+target_link_libraries(re2_lsfg PRIVATE log dl)

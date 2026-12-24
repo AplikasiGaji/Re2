@@ -22,6 +22,11 @@
 #include <unordered_map>
 #include <vector>
 
+/* libmain.so is compiled against DXVK's bundled Vulkan headers (1.2.182), which come before the NDK's. */
+#ifndef VK_API_VERSION_1_3
+#define VK_API_VERSION_1_3 VK_MAKE_VERSION(1, 3, 0)
+#endif
+
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "RE2Lsfg", __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "RE2Lsfg", __VA_ARGS__)
 
