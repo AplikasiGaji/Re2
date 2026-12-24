@@ -202,6 +202,12 @@ final class GameMenu extends FrameLayout {
         next.addView(gl);
         next.addView(Orion.segmented(c, new String[]{c.getString(R.string.o_low), c.getString(R.string.o_balanced), c.getString(R.string.o_high)}, gi,
                 i -> prefs.edit().putString(Launcher.PREF_PRESET, gp[i]).apply()), withMargin(c, 8, 0, 8, 8));
+        int fg = prefs.getInt(Launcher.PREF_FRAMEGEN, 0);
+        TextView fl = Orion.text(c, "Frame generation", 13, Orion.INK_SOFT, false);
+        fl.setPadding(Orion.dp(c, 14), Orion.dp(c, 6), 0, Orion.dp(c, 4));
+        next.addView(fl);
+        next.addView(Orion.segmented(c, new String[]{c.getString(R.string.o_off), "2×", "3×", "4×"}, fg < 2 ? 0 : fg - 1,
+                i -> prefs.edit().putInt(Launcher.PREF_FRAMEGEN, i == 0 ? 0 : i + 1).apply()), withMargin(c, 8, 0, 8, 8));
         add(next, 10);
     }
 

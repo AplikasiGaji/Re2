@@ -349,6 +349,13 @@ public class Re2Activity extends SDLActivity {
             hudView.setGpu((android.os.Build.SOC_MANUFACTURER + " " + android.os.Build.SOC_MODEL).trim());
         }
         hudView.setPump(() -> { pumpFrames(); return Unit.INSTANCE; });
+        /* what this run really has: the native side sets W64_FRAMEGEN_ACTIVE once the layer is in the Vulkan instance */
+        final int fgAsked = prefs.getInt(Launcher.PREF_FRAMEGEN, 0);
+        hudView.setFrameGen(() -> {
+            String on = android.system.Os.getenv("W64_FRAMEGEN_ACTIVE");
+            if (on != null) return new float[] { 5, Float.parseFloat(on), 0, 0, 0 };
+            return new float[] { fgAsked < 2 ? 1 : 3, 0, 0, 0, 0 };
+        });
         hudSettings.applyTo(hudView);
         mLayout.addView(hudView,
                 new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
