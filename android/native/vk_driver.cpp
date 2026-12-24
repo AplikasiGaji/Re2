@@ -45,7 +45,8 @@ static VKAPI_ATTR VkResult VKAPI_CALL fgCreateInstance(const VkInstanceCreateInf
     with.ppEnabledLayerNames = layers.data();
     VkResult r = create(&with, alloc, out);
     __android_log_print(ANDROID_LOG_INFO, "RE2Recomp", "frame generation layer: vkCreateInstance=%d", r);
-    return r == VK_SUCCESS ? r : create(info, alloc, out);   // never lose the game over frame generation
+    if (r == VK_SUCCESS) { setenv("W64_FRAMEGEN_ACTIVE", std::getenv("W64_FRAMEGEN"), 1); return r; }
+    return create(info, alloc, out);   // never lose the game over frame generation
 }
 
 static VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL fgGetInstanceProcAddr(VkInstance inst, const char* name) {
@@ -55,6 +56,7 @@ static VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL fgGetInstanceProcAddr(VkInstance
 }
 
 static void installFrameGen() {
+    unsetenv("W64_FRAMEGEN_ACTIVE");
     const char* mult = std::getenv("W64_FRAMEGEN");
     if (!mult || std::atoi(mult) < 2) return;
     setenv("WIN_FG_MULT", mult, 1);
