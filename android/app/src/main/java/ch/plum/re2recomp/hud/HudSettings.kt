@@ -25,8 +25,8 @@ enum class HudItem(val key: String, val label: String, val usual: Boolean = true
     CLOCK("clock", "Time of day", false),
 }
 
-/** Items that need Orion's own renderer (upscaler, frame generation) have nothing to read in RE2, so the menu leaves them out. */
-val HudItem.available: Boolean get() = this != HudItem.UPSCALER && this != HudItem.FRAMEGEN
+/** The upscaler item needs Orion's own renderer and has nothing to read in RE2, so the menu leaves it out. */
+val HudItem.available: Boolean get() = this != HudItem.UPSCALER
 
 /** How the performance display looks, for every game; chosen in the game menu. */
 data class HudSettings(

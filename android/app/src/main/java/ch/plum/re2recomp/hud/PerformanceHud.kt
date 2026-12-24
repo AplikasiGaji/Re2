@@ -226,13 +226,12 @@ class PerformanceHud(context: Context) : View(context) {
         }
         if (shown(HudItem.UPSCALER)) scaling?.let { ask -> list.add(Entry("scale", "SCALE", scalingText(ask()), COOL)) }
         if (shown(HudItem.FRAMEGEN)) frameGen?.let { ask ->
+            // {state, multiplier, ...}: 1 off, 3 asked for but the layer did not load, 5 layer loaded
             val v = ask()
-            // the game's own frame rate, then the frame rate on the screen with the generated frames in it, and how many frames come of each game frame
             when (v[0].toInt()) {
-                2 -> list.add(Entry("fg", "FG", listOf(Cell(String.format(Locale.US, "%.1f×", v[1]), "0.0×"), Cell(String.format(Locale.US, "%.1f ms", v[4]), "00.0 ms")), AMBER, live = true))
-                1 -> if (v[2] > 0) list.add(Entry("fg", "FG", String.format(Locale.US, "idle · %.0f", v[2]), SOFT))
+                1 -> list.add(Entry("fg", "FG", "off", SOFT))
                 3 -> list.add(Entry("fg", "FG", "unavailable", SOFT))
-                4 -> list.add(Entry("fg", "FG", "paused · heavy", SOFT))
+                5 -> list.add(Entry("fg", "FG", String.format(Locale.US, "%.0f×", v[1]), AMBER))
             }
         }
         val p = phone
