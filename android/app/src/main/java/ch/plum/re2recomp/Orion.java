@@ -28,17 +28,59 @@ import java.util.Random;
  * Colours are Orion's own (ui/Glass.kt); the widgets are plain Views so that the app needs no Compose.
  */
 final class Orion {
-    static final int NIGHT = 0xFF000000;
-    static final int AMBER = 0xFF8FBCFF;
-    static final int AMBER_LIGHT = 0xFFC4DBFF;
-    static final int AMBER_DEEP = 0xFF4C8DFF;
-    static final int ON_AMBER = 0xFF0B0C0F;
-    static final int INK = 0xFFF5F5F7;
-    static final int INK_SOFT = 0xADEBEBF0;
-    static final int INK_FAINT = 0x75EBEBF0;
-    static final int DANGER = 0xFFFF7B72;
-    static final int CARD = 0xF217191F;
-    static final int HAIRLINE = 0x1FFFFFFF;
+    /* Palette and accents follow Machlator (Theme.kt). Set by load() before a screen makes its views. */
+    static int NIGHT = 0xFF101216;
+    static int CARD = 0xFF191C22;
+    static int SURFACE_HI = 0xFF242830;
+    static int HAIRLINE = 0xFF2D323C;
+    static int AMBER = 0xFF9A8CFF;        // the accent
+    static int AMBER_LIGHT = 0xFF9A8CFF;
+    static int AMBER_DEEP = 0xFF9A8CFF;
+    static int ON_AMBER = 0xFF101116;     // text on the accent
+    static final int INK = 0xFFF3F5F8;
+    static final int INK_SOFT = 0xFFA7AFBD;
+    static final int INK_FAINT = 0xFF7F8796;
+    static final int DANGER = 0xFFFF7482;
+
+    static final String PREF_BASE = "theme_base";     // 0 dark, 1 black (OLED)
+    static final String PREF_ACCENT = "theme_accent";
+    static final String[] BASE_NAMES = { "Dark", "Black" };
+    static final String[] ACCENT_NAMES = { "Violet", "Blue", "Teal", "Green", "Amber", "Coral", "Mono", "Phone" };
+    private static final int[] ACCENTS = { 0xFF9A8CFF, 0xFF5CB0FF, 0xFF45D3C2, 0xFF74D98F, 0xFFFFC05A, 0xFFFF8A78, 0xFFECEEF2 };
+
+    private static android.content.SharedPreferences prefs(Context c) {
+        return c.getSharedPreferences(Launcher.PREFS, Context.MODE_PRIVATE);
+    }
+
+    static int themeBase(Context c) { return prefs(c).getInt(PREF_BASE, 0) == 1 ? 1 : 0; }
+
+    static int themeAccent(Context c) {
+        int a = prefs(c).getInt(PREF_ACCENT, 0);
+        return a >= 0 && a < ACCENT_NAMES.length ? a : 0;
+    }
+
+    static void setTheme(Context c, int base, int accent) {
+        prefs(c).edit().putInt(PREF_BASE, base).putInt(PREF_ACCENT, accent).apply();
+        load(c);
+    }
+
+    static void load(Context c) {
+        boolean black = themeBase(c) == 1;
+        NIGHT = black ? 0xFF000000 : 0xFF101216;
+        CARD = black ? 0xFF101114 : 0xFF191C22;
+        SURFACE_HI = black ? 0xFF1C1E23 : 0xFF242830;
+        HAIRLINE = black ? 0xFF26292F : 0xFF2D323C;
+        int i = themeAccent(c);
+        int accent;
+        if (i < ACCENTS.length) accent = ACCENTS[i];
+        else if (android.os.Build.VERSION.SDK_INT >= 31) accent = c.getColor(android.R.color.system_accent1_200);
+        else accent = ACCENTS[0];
+        AMBER = AMBER_LIGHT = AMBER_DEEP = accent;
+        ON_AMBER = 0xFF101116;
+    }
+
+    /** [color] with another opacity (0..255). */
+    static int alpha(int color, int a) { return (color & 0x00FFFFFF) | (a << 24); }
 
     private Orion() {}
 
@@ -51,7 +93,7 @@ final class Orion {
         t.setText(s);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         t.setTextColor(color);
-        t.setTypeface(GlassPainter.inter(c, bold));
+        t.setTypeface(face(c, bold));
         t.setIncludeFontPadding(false);
         return t;
     }
@@ -88,7 +130,7 @@ final class Orion {
     /** The library's look behind the other screens: the selected game's art, dimmed, under a gradient. */
     static View backdrop(Context c) {
         FrameLayout f = new FrameLayout(c);
-        f.setBackgroundColor(0xFF0B0C0F);
+        f.setBackgroundColor(NIGHT);
         String game = Launcher.selected(c);
         java.io.File cover = new java.io.File(c.getExternalFilesDir(null), "covers/" + game + ".jpg");
         android.graphics.Bitmap art = cover.isFile() ? android.graphics.BitmapFactory.decodeFile(cover.getPath())
@@ -104,7 +146,7 @@ final class Orion {
         }
         View shade = new View(c);
         shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.BL_TR,
-                new int[] { 0xF20B0C0F, 0xAA0B0C0F, 0x553A6FD8 }));
+                new int[] { alpha(NIGHT, 0xF2), alpha(NIGHT, 0xCC), alpha(AMBER, 0x33) }));
         f.addView(shade, new FrameLayout.LayoutParams(-1, -1));
         return f;
     }
@@ -113,10 +155,7 @@ final class Orion {
     static LinearLayout group(Context c, CharSequence title) {
         LinearLayout g = new LinearLayout(c);
         g.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable glass = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{0x30FFFFFF, 0x14FFFFFF, 0x1A4C8DFF});
-        glass.setCornerRadius(dp(c, 22));
-        glass.setStroke(Math.max(1, dp(c, 1)), 0x38FFFFFF);
+        GradientDrawable glass = pill(CARD, HAIRLINE, 16, c);
         g.setBackground(glass);
         g.setPadding(dp(c, 4), dp(c, 4), dp(c, 4), dp(c, 4));
         if (title != null) {
@@ -312,7 +351,7 @@ final class Orion {
         t.setText(s);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
         t.setTextColor(color);
-        t.setTypeface(GlassPainter.inter(c, bold));
+        t.setTypeface(face(c, bold));
         t.setIncludeFontPadding(false);
         return t;
     }
@@ -322,7 +361,7 @@ final class Orion {
         b.setGravity(Gravity.CENTER);
         b.setSingleLine(true);
         b.setPadding(dp(c, 18), dp(c, 13), dp(c, 18), dp(c, 13));
-        if (primary) press(b, AMBER, 0, 24); else press(b, 0x1AFFFFFF, 0x38FFFFFF, 24);
+        if (primary) press(b, AMBER, 0, 14); else press(b, SURFACE_HI, HAIRLINE, 14);
         b.setOnClickListener(v -> { if (b.isEnabled() && onClick != null) onClick.run(); });
         return b;
     }
@@ -352,6 +391,8 @@ final class Orion {
         return new FrameLayout.LayoutParams(w, h, gravity);
     }
 
-    static Typeface face(Context c, boolean bold) { return GlassPainter.inter(c, bold); }
+    static Typeface face(Context c, boolean bold) {
+        return Typeface.create(bold ? "sans-serif" : "sans-serif-medium", bold ? Typeface.BOLD : Typeface.NORMAL);
+    }
 
 }

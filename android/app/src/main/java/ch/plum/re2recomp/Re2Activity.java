@@ -165,6 +165,7 @@ public class Re2Activity extends SDLActivity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        Orion.load(this);
         if (mSurface == null) return;
         android.content.Intent in = getIntent();
         SharedPreferences prefs = getSharedPreferences(Launcher.PREFS, MODE_PRIVATE);

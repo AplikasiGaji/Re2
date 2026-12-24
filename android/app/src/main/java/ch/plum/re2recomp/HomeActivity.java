@@ -101,11 +101,17 @@ public class HomeActivity extends Activity {
         }
         for (File d : Launcher.allImportDirs(this)) d.mkdirs();
         for (int i = 0; i < IDS.length; i++) if (IDS[i].equals(Launcher.selected(this))) selected = i;
+        Orion.load(this);
+        themeStamp = stamp();
         build();
         GamepadFocus.attach(this);
         for (int i = 0; i < IDS.length; i++) loadCover(i);
         cards[selected].requestFocus();
     }
+
+    private int themeStamp;
+
+    private int stamp() { return Orion.themeBase(this) * 100 + Orion.themeAccent(this); }
 
     // ---- widgets ----------------------------------------------------------------------------------------------
 
@@ -125,15 +131,15 @@ public class HomeActivity extends Activity {
 
     /** primary: GameHub's white launch button; otherwise a dark translucent pill. */
     private TextView button(CharSequence label, boolean primary, Runnable action) {
-        TextView t = text(label, 14, primary ? 0xFF101116 : Color.WHITE, true);
+        TextView t = text(label, 14, primary ? Orion.ON_AMBER : Orion.INK, true);
         t.setGravity(Gravity.CENTER);
         t.setPadding(dp(18), dp(11), dp(18), dp(11));
-        int fill = primary ? Color.WHITE : 0x33FFFFFF;
+        int fill = primary ? Orion.AMBER : Orion.alpha(Orion.SURFACE_HI, 0xE6);
         t.setBackground(shape(fill, 0, 24));
         t.setFocusable(true);
-        t.setBackground(shape(fill, primary ? 0 : 0x55FFFFFF, 24));
+        t.setBackground(shape(fill, primary ? 0 : Orion.HAIRLINE, 14));
         t.setOnClickListener(v -> action.run());
-        t.setOnFocusChangeListener((v, f) -> v.setBackground(shape(fill, f ? 0xFF7FB2FF : primary ? 0 : 0x55FFFFFF, 24)));
+        t.setOnFocusChangeListener((v, f) -> v.setBackground(shape(fill, f ? Orion.AMBER : primary ? 0 : Orion.HAIRLINE, 14)));
         Orion.bounce(t);
         return t;
     }
@@ -165,87 +171,52 @@ public class HomeActivity extends Activity {
 
     private void build() {
         root = new FrameLayout(this);
-        root.setBackgroundColor(0xFF0B0C0F);
+        root.setBackgroundColor(Orion.NIGHT);
         hero = new ImageView(this);
         hero.setScaleType(ImageView.ScaleType.CENTER_CROP);
         root.addView(hero, new FrameLayout.LayoutParams(-1, -1));
         for (GradientDrawable.Orientation o : new GradientDrawable.Orientation[] {
                 GradientDrawable.Orientation.BOTTOM_TOP, GradientDrawable.Orientation.LEFT_RIGHT }) {
             View shade = new View(this);
-            shade.setBackground(new GradientDrawable(o, new int[] { 0xF20B0C0F, 0x880B0C0F, 0x220B0C0F }));
+            shade.setBackground(new GradientDrawable(o, new int[] { Orion.alpha(Orion.NIGHT, 0xF2), Orion.alpha(Orion.NIGHT, 0x88), Orion.alpha(Orion.NIGHT, 0x22) }));
             root.addView(shade, new FrameLayout.LayoutParams(-1, -1));
         }
         page = column();
-        page.setPadding(dp(32), dp(10), dp(32), dp(8));
+        page.setPadding(dp(20), dp(10), dp(20), dp(10));
         root.addView(page, new FrameLayout.LayoutParams(-1, -1));
 
         LinearLayout top = row();
-        top.addView(text("LB", 10, 0x99FFFFFF, true));
-        top.addView(tab(getString(R.string.hub_tab_library), true, () -> cards[selected].requestFocus()));
-        top.addView(tab(getString(R.string.home_mods), false, () -> startActivity(
-                new Intent(this, ModsActivity.class).putExtra("game", IDS[selected]))));
-        top.addView(tab(getString(R.string.hub_tab_settings), false, () -> openSettings(false)));
-        top.addView(text("RB", 10, 0x99FFFFFF, true), margin(-2, -2, 14, 0));
+        top.addView(text("Library", 22, Orion.INK, true));
+        count = text("", 12, Orion.INK_SOFT, false);
+        top.addView(count, margin(-2, -2, 12, 0));
         top.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
         netButton = button("", false, this::cycleNetwork);
         soundButton = button("", false, this::toggleSound);
         for (TextView t : new TextView[] { netButton, soundButton }) {
             t.setTextSize(10);
             t.setPadding(dp(10), dp(6), dp(10), dp(6));
-            top.addView(t, margin(-2, -2, 0, 0));
-            ((LinearLayout.LayoutParams) t.getLayoutParams()).rightMargin = dp(8);
+            top.addView(t, margin(-2, -2, 8, 0));
         }
-        battery = text("", 12, 0xDDFFFFFF, false);
-        top.addView(battery);
+        battery = text("", 12, Orion.INK_SOFT, false);
+        top.addView(battery, margin(-2, -2, 12, 0));
         TextClock clock = new TextClock(this);
-        clock.setTextColor(Color.WHITE);
+        clock.setTextColor(Orion.INK);
         clock.setTextSize(13);
-        top.addView(clock, margin(-2, -2, 14, 0));
+        top.addView(clock, margin(-2, -2, 12, 0));
         page.addView(top);
 
-        LinearLayout info = column();
-        info.setGravity(Gravity.BOTTOM);
-        title = text("", 30, Color.WHITE, true);
-        meta = text("", 12, 0xFFC9CDD6, false);
-        meta.setMaxLines(2);
-        info.addView(title);
-        info.addView(meta, margin(-2, -2, 0, 4));
-        LinearLayout actions = row();
-        play = button("", true, this::playOrAdd);
-        actions.addView(play, lp(dp(170), -2));
-        actions.addView(button(getString(R.string.hub_import_dlc), false, this::pickDlc), margin(-2, -2, 10, 0));
-        actions.addView(button("⋯", false, () -> openSettings(false)), margin(-2, -2, 10, 0));
-        info.addView(actions, margin(-2, -2, 0, 10));
-        LinearLayout stageRow = row();
-        stageRow.setGravity(Gravity.BOTTOM);
-        stageRow.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
-        player = new FrameLayout(this);
-        player.setBackground(shape(0x66000000, 0x55FFFFFF, 18));
-        player.setPadding(dp(3), dp(3), dp(3), dp(3));
-        player.setClipToOutline(true);
-        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
-        int width = Math.round(Math.min(dm.widthPixels * 0.38f, dm.heightPixels * 0.36f * 16f / 9f));
-        stageRow.addView(player, margin(width, width * 9 / 16, 14, 0));
-        page.addView(stageRow, new LinearLayout.LayoutParams(-1, 0, 1));
-
-        LinearLayout head = row();
-        count = text("", 14, Color.WHITE, true);
-        head.addView(count, new LinearLayout.LayoutParams(0, -2, 1));
-        head.addView(button("⟳  " + getString(R.string.hub_scan), false, this::startScan));
-        head.addView(button("＋  " + getString(R.string.hub_add), false, this::showAddSheet), margin(-2, -2, 10, 0));
-        page.addView(head, margin(-1, -2, 0, 8));
-
-        // cover size follows the screen height so that short phones keep the hero text visible
-        int h = Math.max(dp(72), Math.min(dp(150), (int) (getResources().getDisplayMetrics().heightPixels * 0.23f)));
+        LinearLayout body = row();
         LinearLayout shelf = row();
-        shelf.setPadding(dp(6), dp(8), dp(6), dp(8));
+        shelf.setGravity(Gravity.CENTER);
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        int w = Math.max(dp(64), Math.min(dp(130), (int) (dm.widthPixels * 0.12f)));
         for (int i = 0; i < IDS.length; i++) {
             final int at = i;
-            FrameLayout card = card(h);
+            FrameLayout card = card(w * 3 / 2);
             art[i] = new ImageView(this);
             art[i].setScaleType(ImageView.ScaleType.CENTER_CROP);
             art[i].setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                    new int[] { TINT[i], 0xFF14151A }));
+                    new int[] { i < TINT.length ? TINT[i] : Orion.SURFACE_HI, Orion.CARD }));
             card.addView(art[i], new FrameLayout.LayoutParams(-1, -1));
             cardState[i] = text("", 11, Color.WHITE, true);
             cardState[i].setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
@@ -259,27 +230,55 @@ public class HomeActivity extends Activity {
             });
             card.setOnFocusChangeListener((v, f) -> { if (f) select(at); });
             cards[i] = card;
-            shelf.addView(card, margin(h * 3 / 4, h, i == 0 ? 0 : 14, 0));
+            shelf.addView(card, margin(w, w * 3 / 2, i == 0 ? 0 : 10, 0));
         }
-        FrameLayout add = card(h);
-        TextView plus = text("＋\n" + getString(R.string.hub_add), 13, Color.WHITE, true);
-        plus.setGravity(Gravity.CENTER);
-        add.addView(plus, new FrameLayout.LayoutParams(-1, -1));
-        add.setOnClickListener(v -> showAddSheet());
-        add.setOnFocusChangeListener((v, f) -> v.setBackground(shape(0x22FFFFFF, f ? Color.WHITE : 0, 14)));
-        shelf.addView(add, margin(h * 3 / 4, h, 14, 0));
         HorizontalScrollView scroll = new HorizontalScrollView(this);
         scroll.setHorizontalScrollBarEnabled(false);
+        scroll.setFillViewport(true);
         scroll.addView(shelf);
-        page.addView(scroll);
-        page.addView(text(getString(R.string.hub_hint), 10, 0xFF9AA0AC, false), margin(-2, -2, 0, 2));
+        body.addView(scroll, new LinearLayout.LayoutParams(0, -1, 3));
+
+        LinearLayout info = column();
+        info.setPadding(dp(14), dp(12), dp(14), dp(12));
+        info.setBackground(shape(Orion.alpha(Orion.CARD, 0xF2), 0, 18));
+        player = new FrameLayout(this);
+        player.setBackground(shape(Orion.SURFACE_HI, 0, 12));
+        player.setClipToOutline(true);
+        info.addView(player, new LinearLayout.LayoutParams(-1, 0, 1));
+        title = text("", 20, Orion.INK, true);
+        meta = text("", 11, Orion.INK_SOFT, false);
+        meta.setMaxLines(2);
+        info.addView(title, margin(-2, -2, 0, 8));
+        info.addView(meta, margin(-2, -2, 0, 4));
+        play = button("", true, this::playOrAdd);
+        info.addView(play, margin(-1, -2, 0, 8));
+        LinearLayout.LayoutParams side = new LinearLayout.LayoutParams(0, -1, 2);
+        side.leftMargin = dp(14);
+        body.addView(info, side);
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, 0, 1);
+        bp.topMargin = bp.bottomMargin = dp(10);
+        page.addView(body, bp);
+
+        LinearLayout nav = row();
+        nav.setPadding(dp(6), dp(4), dp(6), dp(4));
+        nav.setBackground(shape(Orion.CARD, 0, 24));
+        nav.addView(tab(getString(R.string.hub_tab_library), true, () -> cards[selected].requestFocus()));
+        nav.addView(tab(getString(R.string.hub_add), false, this::showAddSheet));
+        nav.addView(tab(getString(R.string.hub_scan), false, this::startScan));
+        nav.addView(tab(getString(R.string.hub_import_dlc), false, this::pickDlc));
+        nav.addView(tab(getString(R.string.home_mods), false, () -> startActivity(
+                new Intent(this, ModsActivity.class).putExtra("game", IDS[selected]))));
+        nav.addView(tab(getString(R.string.hub_tab_settings), false, () -> openSettings(false)));
+        LinearLayout.LayoutParams np = lp(-2, -2);
+        np.gravity = Gravity.CENTER_HORIZONTAL;
+        page.addView(nav, np);
         setContentView(root);
         updateButtons();
         refresh();
     }
 
     private TextView tab(String label, boolean active, Runnable action) {
-        TextView t = text(label, active ? 17 : 15, active ? Color.WHITE : 0x99FFFFFF, active);
+        TextView t = text(label, 13, active ? Orion.AMBER : Orion.INK_SOFT, active);
         t.setPadding(dp(12), dp(8), dp(12), dp(8));
         t.setFocusable(true);
         t.setOnClickListener(v -> action.run());
@@ -331,7 +330,7 @@ public class HomeActivity extends Activity {
             if (ok) installed++;
             cardState[i].setText("RE " + IDS[i].substring(2) + (ok ? "" : "\n" + getString(R.string.hub_not_added)));
             art[i].setAlpha(ok ? 1f : 0.45f);
-            cards[i].setBackground(shape(0x22FFFFFF, i == selected ? Color.WHITE : 0, 14));
+            cards[i].setBackground(shape(0x22FFFFFF, i == selected ? Orion.AMBER : 0, 14));
         }
         count.setText(getString(R.string.hub_my_games, installed));
         String id = IDS[selected];
@@ -346,7 +345,7 @@ public class HomeActivity extends Activity {
         play.setText(ok ? R.string.home_play : R.string.hub_add);
         Bitmap cover = cover(selected);
         hero.setImageBitmap(cover);
-        hero.setBackgroundColor(TINT[selected]);
+        hero.setBackgroundColor(selected < TINT.length ? TINT[selected] : Orion.NIGHT);
     }
 
     private void playOrAdd() {
@@ -537,7 +536,7 @@ public class HomeActivity extends Activity {
         overlay.setClickable(true);
         LinearLayout panel = column();
         panel.setPadding(dp(20), dp(16), dp(20), dp(16));
-        panel.setBackground(shape(0xFF17191F, 0, 18));
+        panel.setBackground(shape(Orion.CARD, Orion.HAIRLINE, 18));
         panel.addView(text(heading, 18, Color.WHITE, true), margin(-2, -2, 0, 0));
         ScrollView scroll = new ScrollView(this);
         scroll.addView(panel);
@@ -661,9 +660,9 @@ public class HomeActivity extends Activity {
 
     private void results(List<Found> found, List<String> errors, boolean downloads) {
         LinearLayout p = sheet(getString(R.string.hub_found, found.size()));
-        if (!downloads) p.addView(text(getString(R.string.hub_no_download), 12, 0xFFFFAD66, false), margin(-1, -2, 0, 6));
+        if (!downloads) p.addView(text(getString(R.string.hub_no_download), 12, Orion.AMBER, false), margin(-1, -2, 0, 6));
         if (found.stream().anyMatch(f -> f.download))
-            p.addView(text(getString(R.string.hub_delete_note), 12, 0xFFFFD093, false), margin(-1, -2, 0, 6));
+            p.addView(text(getString(R.string.hub_delete_note), 12, Orion.AMBER, false), margin(-1, -2, 0, 6));
         List<Found> picks = new ArrayList<>();
         List<CheckBox> boxes = new ArrayList<>();
         for (Found f : found) {
@@ -895,6 +894,7 @@ public class HomeActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         if (page == null) return;
+        if (themeStamp != stamp()) { recreate(); return; }
         resumed = true;
         ui.postDelayed(startTrailer, 500);
         for (int i = 0; i < IDS.length; i++) if (IDS[i].equals(Launcher.selected(this))) selected = i;

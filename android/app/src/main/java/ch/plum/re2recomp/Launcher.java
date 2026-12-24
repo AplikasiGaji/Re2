@@ -503,6 +503,7 @@ public class Launcher extends Activity {
         userDir(this).mkdirs();
         saveDir(this);
 
+        Orion.load(this);
         // Orion look: black night with stars, amber accent, glass cards; always landscape, two columns
         setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         immersive();
@@ -518,7 +519,7 @@ public class Launcher extends Activity {
         cancelBtn = Orion.button(this, getString(R.string.btn_cancel), false, () -> { if (importer != null) importer.cancel(); });
         cancelBtn.setVisibility(View.GONE);
         play = Orion.button(this, getString(R.string.btn_play), false, this::startGame);
-        Orion.press(play, Color.WHITE, 0, 24);
+        Orion.press(play, Orion.AMBER, 0, 14);
         play.setTextColor(Orion.ON_AMBER);
         helpView = Orion.text(this, "", 11, Orion.INK_SOFT, false);
         helpView.setLineSpacing(0, 1.15f);
@@ -646,6 +647,19 @@ public class Launcher extends Activity {
             snow.invalidate();
         });
         tools.addView(sr[0].view);
+        LinearLayout look = Orion.group(this, "Appearance");
+        look.addView(Orion.text(this, "Theme", 13, Orion.INK_SOFT, false), Orion.stack(this, 8));
+        look.addView(Orion.segmented(this, Orion.BASE_NAMES, Orion.themeBase(this), i -> {
+            if (importer != null) return;   // never restart the screen during an import
+            Orion.setTheme(this, i, Orion.themeAccent(this));
+            recreate();
+        }), Orion.stack(this, 8));
+        look.addView(Orion.text(this, "Accent color", 13, Orion.INK_SOFT, false), Orion.stack(this, 12));
+        look.addView(Orion.tiles(this, Orion.ACCENT_NAMES, Orion.themeAccent(this), 4, i -> {
+            if (importer != null) return;   // never restart the screen during an import
+            Orion.setTheme(this, Orion.themeBase(this), i);
+            recreate();
+        }), Orion.stack(this, 8));
         LinearLayout about = Orion.group(this, getString(R.string.hub_cat_info));
         about.addView(Orion.text(this, getString((!BuildConfig.LAZY_JIT || Re2Activity.hasBundledAot(this))
                 ? R.string.subtitle_aot : R.string.subtitle_lazy, BuildConfig.VERSION_NAME), 13, Orion.INK, false));
@@ -664,10 +678,10 @@ public class Launcher extends Activity {
         top.addView(Orion.text(this, "RE " + selected(this).substring(2), 14, Orion.INK_SOFT, true));
         page.addView(top);
 
-        LinearLayout[] panels = { gfx, vk, ctl, saveGroup, tools, about };
+        LinearLayout[] panels = { gfx, vk, ctl, saveGroup, tools, look, about };
         String[] names = { getString(R.string.o_group_graphics), getString(R.string.o_group_driver),
                 getString(R.string.o_group_controls), getString(R.string.hub_cat_save),
-                getString(R.string.o_group_tools), getString(R.string.hub_cat_info) };
+                getString(R.string.o_group_tools), "Appearance", getString(R.string.hub_cat_info) };
         LinearLayout rail = new LinearLayout(this);
         rail.setOrientation(LinearLayout.VERTICAL);
         categories = new TextView[panels.length];
@@ -678,7 +692,7 @@ public class Launcher extends Activity {
                 for (int k = 0; k < panels.length; k++) {
                     panels[k].setVisibility(k == at ? View.VISIBLE : View.GONE);
                     categories[k].setSelected(k == at);
-                    Orion.press(categories[k], k == at ? 0xE6FFFFFF : 0x1AFFFFFF, k == at ? 0 : 0x38FFFFFF, 24);
+                    Orion.press(categories[k], k == at ? Orion.AMBER : Orion.CARD, k == at ? 0 : Orion.HAIRLINE, 14);
                     categories[k].setTextColor(k == at ? Orion.ON_AMBER : Orion.INK);
                 }
                 panels[at].setAlpha(0f);
@@ -850,7 +864,7 @@ public class Launcher extends Activity {
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(0xff0b0c0f);
+        root.setBackgroundColor(Orion.NIGHT);
         android.widget.FrameLayout preview = new android.widget.FrameLayout(this);
         root.addView(preview, new LinearLayout.LayoutParams(-1, 0, 1));
         PadView pad = new PadView(this, "on", PadView.loadPositions(prefs), true);
