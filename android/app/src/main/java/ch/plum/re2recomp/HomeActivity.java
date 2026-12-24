@@ -60,8 +60,8 @@ import java.util.List;
 /** GameHub-style library: hero art, a row of covers, and adding games by scanning, folder, pack or DLC file. */
 public class HomeActivity extends Activity {
     private static final String[] IDS = GameLibrary.GAMES;
-    private static final String[] TITLES = { "Resident Evil 2", "Resident Evil 3", "Resident Evil 7" };
-    private static final String[] THUMBS = { "zgAZILkUaME", null, "W1OUs3HwIuo" };
+    private static final String[] TITLES = { "Resident Evil 2", "Resident Evil 3", "Resident Evil 7", "Resident Evil 4" };
+    private static final String[] THUMBS = { "zgAZILkUaME", null, "W1OUs3HwIuo", null };
     private static final int[] TINT = { 0xFF7A1016, 0xFF123A63, 0xFF3D4A1E };
     private static final String PREF_NET = "trailer_net";   // 0 off, 1 Wi-Fi only, 2 Wi-Fi and mobile data
     private static final String PREF_SOUND = "trailer_sound";
@@ -901,6 +901,7 @@ public class HomeActivity extends Activity {
         Intent b = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         if (b != null) battery.setText("🔋 " + b.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) * 100
                 / Math.max(1, b.getIntExtra(BatteryManager.EXTRA_SCALE, 100)) + "%");
+        for (java.io.File b : Launcher.allImportDirs(this)) new java.io.File(b, "re4").mkdirs();
         refresh();
         if (waitingForAccess && canRead()) { waitingForAccess = false; scan(); }
     }

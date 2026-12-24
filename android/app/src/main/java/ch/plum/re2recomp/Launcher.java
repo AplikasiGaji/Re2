@@ -36,7 +36,7 @@ import java.util.Locale;
  * (Auto / Bundled Turnip / System / Custom .zip/.so), saves, presets, and launches the game.
  */
 public class Launcher extends Activity {
-    private static final int PICK_DRIVER = 3, EXPORT_LOG = 4;
+    private static final int PICK_DRIVER = 3, EXPORT_LOG = 4, PICK_PACK = 70;
     static final String PREFS = "re2recomp";
     static final String PREF_RES = "res_mode";     // 540 | 720 | 900 | native
     static final String PREF_PRESET = "gfx_preset"; // low | balanced | high
@@ -85,7 +85,7 @@ public class Launcher extends Activity {
     }
 
     /** Preferred import destination: mounted volume with the most free space (prefers SD card for 23.5 GB PAK). */
-    private static final String[] GAMES = { "re2", "re3", "re7" };
+    private static final String[] GAMES = { "re2", "re3", "re7", "re4" };
 
     private static Class<?> activityFor(String game) {
         if (game.equals("re7")) return Re7Activity.class;
@@ -559,6 +559,21 @@ public class Launcher extends Activity {
         drvBtn = settingRow(vk, this::cycleDriver);
         importDrvBtn = settingRow(vk, this::pickDriver);
         importDrvBtn.setText(R.string.btn_import_driver);
+        for (String kind : RuntimePacks.KINDS) {
+            TextView row = settingRow(vk, () -> pickPack(kind));
+            row.setText(packLabel(kind));
+            row.setOnLongClickListener(v -> {
+                RuntimePacks.remove(GameSlots.user(this, selected(this)), kind);
+                row.setText(packLabel(kind));
+                return true;
+            });
+        }
+        TextView dl = settingRow(vk, () -> DriverDownloader.show(this, drv -> {
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit()
+                    .putString(VulkanDriverManager.PREF_DRIVER_MODE, "custom:" + drv.id).apply();
+            updateSettingButtons();
+        }));
+        dl.setText("Download driver (GitHub)");
         removeDrvBtn = settingRow(vk, () -> {
             SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
             VulkanDriverManager.CustomDriver cd = VulkanDriverManager.findSelected(this, p);
@@ -887,6 +902,12 @@ public class Launcher extends Activity {
 
     private void startGame() {
         SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+        if (selected(this).equals("re4")) {
+            new android.app.AlertDialog.Builder(this).setTitle("Resident Evil 4")
+                    .setMessage("Engine RE4 belum tersedia, jadi game belum bisa dijalankan. File, mod, dan save tetap tersimpan di slot RE4.")
+                    .setPositiveButton("OK", null).show();
+            return;
+        }
         Intent i = new Intent(this, activityFor(selected(this)));
         i.putExtra("game_dir", gameDir(this).getAbsolutePath());
         i.putExtra("user_dir", userDir(this).getAbsolutePath());
@@ -907,6 +928,18 @@ public class Launcher extends Activity {
             i.putExtra("vk_driver", p.getString(VulkanDriverManager.PREF_DRIVER_MODE, "auto"));
         }
         startActivity(i);
+    }
+
+    private String packLabel(String kind) {
+        int n = RuntimePacks.count(GameSlots.user(this, selected(this)), kind);
+        return "Import " + kind + " (.zip) - " + (n == 0 ? "bawaan" : n + " file tersimpan, belum dipakai engine; tahan untuk hapus");
+    }
+
+    private void pickPack(String kind) {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        startActivityForResult(i, PICK_PACK + RuntimePacks.KINDS.indexOf(kind));
     }
 
     private void pickDriver() {
@@ -938,6 +971,27 @@ public class Launcher extends Activity {
                     ui.post(() -> status.setText(getString(R.string.status_log_export_failed, String.valueOf(e.getMessage()))));
                 }
             }, "log-export").start();
+            return;
+        }
+        int k = req - PICK_PACK;
+        if (k >= 0 && k < RuntimePacks.KINDS.size()) {
+            if (res != RESULT_OK || data == null || data.getData() == null) return;
+            Uri uri = data.getData();
+            String kind = RuntimePacks.KINDS.get(k);
+            java.io.File user = GameSlots.user(this, selected(this));
+            new Thread(() -> {
+                String msg;
+                try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
+                    msg = kind + ": " + RuntimePacks.install(in, user, kind) + " file tersimpan";
+                } catch (Exception e) {
+                    msg = "Gagal import: " + e.getMessage();
+                }
+                String m = msg;
+                runOnUiThread(() -> {
+                    android.widget.Toast.makeText(this, m, android.widget.Toast.LENGTH_LONG).show();
+                    recreate();
+                });
+            }).start();
             return;
         }
         if (req == PICK_DRIVER && res == RESULT_OK && data != null && data.getData() != null) {

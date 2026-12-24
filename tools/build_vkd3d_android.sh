@@ -32,6 +32,7 @@ ar = '$BIN/llvm-ar'
 strip = '$BIN/llvm-strip'
 widl = 'x86_64-w64-mingw32-widl'
 [built-in options]
+c_args = ['-include', '$ROOT/gfx/vkd3d/bionic_compat.h']
 cpp_link_args = ['-static-libstdc++', '-Wl,-z,max-page-size=16384']
 c_link_args = ['-Wl,-z,max-page-size=16384']
 [host_machine]
@@ -45,7 +46,7 @@ fi
 rm -rf "$BD"
 meson setup "$BD" "$SRC" --cross-file "$CROSS_FILE" --buildtype release \
   -Denable_tests=false -Denable_extras=false
-ninja -C "$BD"
+ninja -C "$BD" -k 0   # report every error in one run
 cp "$BD/libs/d3d12/libvkd3d-proton-d3d12.so" "$BD/libs/d3d12core/libvkd3d-proton-d3d12core.so" "$OUT/"
 cp "$SRC/COPYING" "$SRC/LICENSE" "$OUT/"
 ls -lh "$OUT"
