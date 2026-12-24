@@ -1,74 +1,96 @@
 package ch.plum.re2recomp;
 
-import android.annotation.SuppressLint;
+import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
-import android.content.res.AssetFileDescriptor;
+import android.content.pm.PackageManager;
+import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
-import android.graphics.RenderEffect;
-import android.graphics.Shader;
+import android.annotation.SuppressLint;
+import android.content.res.AssetFileDescriptor;
 import android.graphics.SurfaceTexture;
-import android.graphics.drawable.GradientDrawable;
 import android.media.MediaPlayer;
-import android.net.ConnectivityManager;
-import android.os.Build;
-import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
-import android.view.Gravity;
-import android.view.KeyEvent;
 import android.view.Surface;
 import android.view.TextureView;
-import android.view.View;
-import android.view.ViewGroup;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.graphics.drawable.GradientDrawable;
+import android.net.ConnectivityManager;
+import android.net.Uri;
+import android.os.BatteryManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.ParcelFileDescriptor;
+import android.provider.DocumentsContract;
+import android.provider.OpenableColumns;
+import android.provider.Settings;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.widget.CheckBox;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.ScrollView;
+import android.widget.TextClock;
 import android.widget.TextView;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
 
-/** Console-style home screen: pick a game, see its cover and trailer, play. Everything works with a gamepad. */
+/** GameHub-style library: hero art, a row of covers, and adding games by scanning, folder, pack or DLC file. */
 public class HomeActivity extends Activity {
-    private static final String[] IDS = { "re2", "re3", "re7" };
+    private static final String[] IDS = GameLibrary.GAMES;
     private static final String[] TITLES = { "Resident Evil 2", "Resident Evil 3", "Resident Evil 7" };
-    /** YouTube trailer per game; RE3 ships its trailer inside the app. */
-    private static final String[] YOUTUBE = { "zgAZILkUaME", null, "W1OUs3HwIuo" };
+    private static final String[] THUMBS = { "zgAZILkUaME", null, "W1OUs3HwIuo" };
     private static final int[] TINT = { 0xFF7A1016, 0xFF123A63, 0xFF3D4A1E };
-
     private static final String PREF_NET = "trailer_net";   // 0 off, 1 Wi-Fi only, 2 Wi-Fi and mobile data
     private static final String PREF_SOUND = "trailer_sound";
+    private static final int PICK_FOLDER = 11, PICK_PACK = 12, PICK_DLC = 13, ASK_READ = 14;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private final View[] tiles = new View[IDS.length];
-    private final ImageView[] tileArt = new ImageView[IDS.length];
-    private ImageView background;
+    private final FrameLayout[] cards = new FrameLayout[IDS.length];
+    private final ImageView[] art = new ImageView[IDS.length];
+    private final TextView[] cardState = new TextView[IDS.length];
+    private FrameLayout root, overlay;
+    private LinearLayout page;
+    private ImageView hero;
+    private TextView title, meta, play, battery, count;
     private FrameLayout player;
-    private TextView title, state, playButton, netButton, soundButton, note;
+    private TextView netButton, soundButton;
     private WebView web;
     private MediaPlayer video;
-    private int selected;
     private boolean resumed;
     private final Runnable startTrailer = this::startTrailer;
+    private int selected;
+    private boolean waitingForAccess;
+    private GameLibrary.Job job;
+    private final List<ParcelFileDescriptor> fds = new ArrayList<>();
 
     /** The game runs in its own process and writes settings there: reload the file when it changed. */
     @SuppressWarnings("deprecation")
     @Override public SharedPreferences getSharedPreferences(String name, int mode) {
         return super.getSharedPreferences(name, mode | MODE_MULTI_PROCESS);
     }
-
-    private SharedPreferences prefs() { return getSharedPreferences(Launcher.PREFS, MODE_PRIVATE); }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -77,193 +99,264 @@ public class HomeActivity extends Activity {
             finish();
             return;
         }
+        for (File d : Launcher.allImportDirs(this)) d.mkdirs();
         for (int i = 0; i < IDS.length; i++) if (IDS[i].equals(Launcher.selected(this))) selected = i;
         build();
         GamepadFocus.attach(this);
         for (int i = 0; i < IDS.length; i++) loadCover(i);
+        cards[selected].requestFocus();
     }
 
-    // ---- layout -----------------------------------------------------------------------------------------------
+    // ---- widgets ----------------------------------------------------------------------------------------------
 
     private int dp(float v) { return Orion.dp(this, v); }
 
-    private GradientDrawable glass(int fill, int stroke, float radius) {
+    private TextView text(CharSequence s, float sp, int color, boolean bold) {
+        return Orion.text(this, s, sp, color, bold);
+    }
+
+    private GradientDrawable shape(int fill, int stroke, float radius) {
         GradientDrawable g = new GradientDrawable();
         g.setColor(fill);
         g.setCornerRadius(dp(radius));
-        g.setStroke(dp(1.5f), stroke);
+        if (stroke != 0) g.setStroke(dp(2), stroke);
         return g;
     }
 
-    private TextView button(String label, Runnable action) {
-        TextView t = Orion.text(this, label, 14, Color.WHITE, true);
+    /** primary: GameHub's white launch button; otherwise a dark translucent pill. */
+    private TextView button(CharSequence label, boolean primary, Runnable action) {
+        TextView t = text(label, 14, primary ? 0xFF101116 : Color.WHITE, true);
         t.setGravity(Gravity.CENTER);
-        t.setPadding(dp(18), dp(10), dp(18), dp(10));
-        t.setBackground(glass(0x30FFFFFF, 0x55FFFFFF, 24));
+        t.setPadding(dp(18), dp(11), dp(18), dp(11));
+        int fill = primary ? Color.WHITE : 0x33FFFFFF;
+        t.setBackground(shape(fill, 0, 24));
         t.setFocusable(true);
-        t.setOnClickListener(v -> {
-            v.setScaleX(0.92f);
-            v.setScaleY(0.92f);
-            GamepadFocus.scale(v, v.isFocused() ? 1.05f : 1f);
-            action.run();
-        });
-        t.setOnFocusChangeListener((v, f) ->
-                v.setBackground(glass(f ? 0x66FFFFFF : 0x30FFFFFF, f ? Color.WHITE : 0x55FFFFFF, 24)));
+        t.setBackground(shape(fill, primary ? 0 : 0x55FFFFFF, 24));
+        t.setOnClickListener(v -> action.run());
+        t.setOnFocusChangeListener((v, f) -> v.setBackground(shape(fill, f ? 0xFF7FB2FF : primary ? 0 : 0x55FFFFFF, 24)));
+        Orion.bounce(t);
         return t;
     }
 
-    private void build() {
-        FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(0xFF07080C);
-        root.setClipChildren(false);
+    private static LinearLayout.LayoutParams lp(int w, int h) { return new LinearLayout.LayoutParams(w, h); }
 
-        background = new ImageView(this);
-        background.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        background.setAlpha(0.6f);
-        if (Build.VERSION.SDK_INT >= 31)
-            background.setRenderEffect(RenderEffect.createBlurEffect(14f, 14f, Shader.TileMode.CLAMP));
-        root.addView(background, new FrameLayout.LayoutParams(-1, -1));
-
-        View shade = new View(this);
-        shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[] { 0xF0050608, 0x99050608, 0x55050608 }));
-        root.addView(shade, new FrameLayout.LayoutParams(-1, -1));
-
-        LinearLayout page = new LinearLayout(this);
-        page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(dp(36), dp(16), dp(36), dp(12));
-        page.setClipChildren(false);
-        page.setClipToPadding(false);
-        root.addView(page, new FrameLayout.LayoutParams(-1, -1));
-
-        LinearLayout top = new LinearLayout(this);
-        top.setGravity(Gravity.CENTER_VERTICAL);
-        top.addView(Orion.text(this, getString(R.string.app_name), 18, Color.WHITE, true),
-                new LinearLayout.LayoutParams(0, -2, 1f));
-        netButton = button("", this::cycleNetwork);
-        top.addView(netButton);
-        soundButton = button("", this::toggleSound);
-        LinearLayout.LayoutParams gap = new LinearLayout.LayoutParams(-2, -2);
-        gap.leftMargin = dp(10);
-        top.addView(soundButton, gap);
-        page.addView(top, new LinearLayout.LayoutParams(-1, -2));
-
-        LinearLayout row = new LinearLayout(this);
-        row.setClipChildren(false);
-        row.setPadding(0, dp(14), 0, dp(10));
-        row.setClipToPadding(false);
-        for (int i = 0; i < IDS.length; i++) {
-            final int at = i;
-            FrameLayout tile = new FrameLayout(this);
-            tile.setFocusable(true);
-            tile.setFocusableInTouchMode(false);
-            tile.setPadding(dp(3), dp(3), dp(3), dp(3));
-            tile.setClipToOutline(true);
-            tile.setTag(GamepadFocus.OWN_SCALE);
-            tileArt[i] = new ImageView(this);
-            tileArt[i].setScaleType(ImageView.ScaleType.CENTER_CROP);
-            tileArt[i].setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                    new int[] { TINT[i], 0xFF0B0C10 }));
-            tile.addView(tileArt[i], new FrameLayout.LayoutParams(-1, -1));
-            TextView badge = Orion.text(this, "RE " + IDS[i].substring(2), 16, Color.WHITE, true);
-            badge.setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-            badge.setPadding(0, 0, 0, dp(5));
-            badge.setShadowLayer(8f, 0f, 2f, Color.BLACK);
-            tile.addView(badge, new FrameLayout.LayoutParams(-1, -1));
-            tile.setOnClickListener(v -> {
-                if (selected == at) playButton.requestFocus(); else select(at);
-            });
-            tile.setOnFocusChangeListener((v, f) -> { if (f) select(at); });
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(84), dp(84));
-            p.rightMargin = dp(18);
-            row.addView(tile, p);
-            tiles[i] = tile;
-        }
-        page.addView(row, new LinearLayout.LayoutParams(-1, -2));
-
-        LinearLayout body = new LinearLayout(this);
-        body.setGravity(Gravity.BOTTOM);
-        body.setClipChildren(false);
-
-        LinearLayout info = new LinearLayout(this);
-        info.setOrientation(LinearLayout.VERTICAL);
-        info.setClipChildren(false);
-        title = Orion.text(this, "", 30, Color.WHITE, true);
-        state = Orion.text(this, "", 13, 0xFFC9CDD6, false);
-        state.setPadding(0, dp(2), 0, dp(12));
-        info.addView(title);
-        info.addView(state);
-        playButton = button("", () -> open(true));
-        playButton.setTextSize(17);
-        info.addView(playButton, new LinearLayout.LayoutParams(dp(230), -2));
-        LinearLayout more = new LinearLayout(this);
-        more.setClipChildren(false);
-        more.setPadding(0, dp(10), 0, 0);
-        more.addView(button(getString(R.string.home_settings), () -> open(false)));
-        TextView mods = button(getString(R.string.home_mods), () -> startActivity(
-                new Intent(this, ModsActivity.class).putExtra("game", IDS[selected])));
-        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(-2, -2);
-        mp.leftMargin = dp(10);
-        more.addView(mods, mp);
-        info.addView(more);
-        body.addView(info, new LinearLayout.LayoutParams(0, -2, 1f));
-
-        player = new FrameLayout(this);
-        player.setBackground(glass(0x66000000, 0x55FFFFFF, 18));
-        player.setPadding(dp(4), dp(4), dp(4), dp(4));
-        player.setClipToOutline(true);
-        // 16:9, limited by both sides of the screen so it fits on short phone screens
-        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
-        int width = Math.round(Math.min(dm.widthPixels * 0.46f, dm.heightPixels * 0.45f * 16f / 9f));
-        body.addView(player, new LinearLayout.LayoutParams(width, width * 9 / 16));
-        page.addView(body, new LinearLayout.LayoutParams(-1, 0, 1f));
-
-        TextView hint = Orion.text(this, getString(R.string.home_hint), 11, 0xFF9AA0AC, false);
-        hint.setPadding(0, dp(8), 0, 0);
-        page.addView(hint);
-
-        setContentView(root);
-        updateButtons();
-        show();
-        tiles[selected].requestFocus();
+    private LinearLayout.LayoutParams margin(int w, int h, int left, int top) {
+        LinearLayout.LayoutParams p = lp(w, h);
+        p.setMargins(dp(left), dp(top), 0, 0);
+        return p;
     }
 
-    // ---- selection --------------------------------------------------------------------------------------------
+    private LinearLayout row() {
+        LinearLayout l = new LinearLayout(this);
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        l.setClipChildren(false);
+        l.setClipToPadding(false);
+        return l;
+    }
+
+    private LinearLayout column() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        l.setClipChildren(false);
+        return l;
+    }
+
+    // ---- library page -----------------------------------------------------------------------------------------
+
+    private void build() {
+        root = new FrameLayout(this);
+        root.setBackgroundColor(0xFF0B0C0F);
+        hero = new ImageView(this);
+        hero.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        root.addView(hero, new FrameLayout.LayoutParams(-1, -1));
+        for (GradientDrawable.Orientation o : new GradientDrawable.Orientation[] {
+                GradientDrawable.Orientation.BOTTOM_TOP, GradientDrawable.Orientation.LEFT_RIGHT }) {
+            View shade = new View(this);
+            shade.setBackground(new GradientDrawable(o, new int[] { 0xF20B0C0F, 0x880B0C0F, 0x220B0C0F }));
+            root.addView(shade, new FrameLayout.LayoutParams(-1, -1));
+        }
+        page = column();
+        page.setPadding(dp(32), dp(10), dp(32), dp(8));
+        root.addView(page, new FrameLayout.LayoutParams(-1, -1));
+
+        LinearLayout top = row();
+        top.addView(text("LB", 10, 0x99FFFFFF, true));
+        top.addView(tab(getString(R.string.hub_tab_library), true, () -> cards[selected].requestFocus()));
+        top.addView(tab(getString(R.string.home_mods), false, () -> startActivity(
+                new Intent(this, ModsActivity.class).putExtra("game", IDS[selected]))));
+        top.addView(tab(getString(R.string.hub_tab_settings), false, () -> openSettings(false)));
+        top.addView(text("RB", 10, 0x99FFFFFF, true), margin(-2, -2, 14, 0));
+        top.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+        netButton = button("", false, this::cycleNetwork);
+        soundButton = button("", false, this::toggleSound);
+        for (TextView t : new TextView[] { netButton, soundButton }) {
+            t.setTextSize(10);
+            t.setPadding(dp(10), dp(6), dp(10), dp(6));
+            top.addView(t, margin(-2, -2, 0, 0));
+            ((LinearLayout.LayoutParams) t.getLayoutParams()).rightMargin = dp(8);
+        }
+        battery = text("", 12, 0xDDFFFFFF, false);
+        top.addView(battery);
+        TextClock clock = new TextClock(this);
+        clock.setTextColor(Color.WHITE);
+        clock.setTextSize(13);
+        top.addView(clock, margin(-2, -2, 14, 0));
+        page.addView(top);
+
+        LinearLayout info = column();
+        info.setGravity(Gravity.BOTTOM);
+        title = text("", 30, Color.WHITE, true);
+        meta = text("", 12, 0xFFC9CDD6, false);
+        meta.setMaxLines(2);
+        info.addView(title);
+        info.addView(meta, margin(-2, -2, 0, 4));
+        LinearLayout actions = row();
+        play = button("", true, this::playOrAdd);
+        actions.addView(play, lp(dp(170), -2));
+        actions.addView(button(getString(R.string.hub_import_dlc), false, this::pickDlc), margin(-2, -2, 10, 0));
+        actions.addView(button("⋯", false, () -> openSettings(false)), margin(-2, -2, 10, 0));
+        info.addView(actions, margin(-2, -2, 0, 10));
+        LinearLayout stageRow = row();
+        stageRow.setGravity(Gravity.BOTTOM);
+        stageRow.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
+        player = new FrameLayout(this);
+        player.setBackground(shape(0x66000000, 0x55FFFFFF, 18));
+        player.setPadding(dp(3), dp(3), dp(3), dp(3));
+        player.setClipToOutline(true);
+        android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
+        int width = Math.round(Math.min(dm.widthPixels * 0.38f, dm.heightPixels * 0.36f * 16f / 9f));
+        stageRow.addView(player, margin(width, width * 9 / 16, 14, 0));
+        page.addView(stageRow, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        LinearLayout head = row();
+        count = text("", 14, Color.WHITE, true);
+        head.addView(count, new LinearLayout.LayoutParams(0, -2, 1));
+        head.addView(button("⟳  " + getString(R.string.hub_scan), false, this::startScan));
+        head.addView(button("＋  " + getString(R.string.hub_add), false, this::showAddSheet), margin(-2, -2, 10, 0));
+        page.addView(head, margin(-1, -2, 0, 8));
+
+        // cover size follows the screen height so that short phones keep the hero text visible
+        int h = Math.max(dp(72), Math.min(dp(150), (int) (getResources().getDisplayMetrics().heightPixels * 0.23f)));
+        LinearLayout shelf = row();
+        shelf.setPadding(dp(6), dp(8), dp(6), dp(8));
+        for (int i = 0; i < IDS.length; i++) {
+            final int at = i;
+            FrameLayout card = card(h);
+            art[i] = new ImageView(this);
+            art[i].setScaleType(ImageView.ScaleType.CENTER_CROP);
+            art[i].setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                    new int[] { TINT[i], 0xFF14151A }));
+            card.addView(art[i], new FrameLayout.LayoutParams(-1, -1));
+            cardState[i] = text("", 11, Color.WHITE, true);
+            cardState[i].setGravity(Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+            cardState[i].setPadding(dp(4), 0, dp(4), dp(6));
+            cardState[i].setShadowLayer(6, 0, 1, Color.BLACK);
+            card.addView(cardState[i], new FrameLayout.LayoutParams(-1, -1));
+            card.setOnClickListener(v -> {
+                if (selected != at) select(at);
+                else if (!ready(at)) showAddSheet();
+                else play.requestFocus();
+            });
+            card.setOnFocusChangeListener((v, f) -> { if (f) select(at); });
+            cards[i] = card;
+            shelf.addView(card, margin(h * 3 / 4, h, i == 0 ? 0 : 14, 0));
+        }
+        FrameLayout add = card(h);
+        TextView plus = text("＋\n" + getString(R.string.hub_add), 13, Color.WHITE, true);
+        plus.setGravity(Gravity.CENTER);
+        add.addView(plus, new FrameLayout.LayoutParams(-1, -1));
+        add.setOnClickListener(v -> showAddSheet());
+        add.setOnFocusChangeListener((v, f) -> v.setBackground(shape(0x22FFFFFF, f ? Color.WHITE : 0, 14)));
+        shelf.addView(add, margin(h * 3 / 4, h, 14, 0));
+        HorizontalScrollView scroll = new HorizontalScrollView(this);
+        scroll.setHorizontalScrollBarEnabled(false);
+        scroll.addView(shelf);
+        page.addView(scroll);
+        page.addView(text(getString(R.string.hub_hint), 10, 0xFF9AA0AC, false), margin(-2, -2, 0, 2));
+        setContentView(root);
+        updateButtons();
+        refresh();
+    }
+
+    private TextView tab(String label, boolean active, Runnable action) {
+        TextView t = text(label, active ? 17 : 15, active ? Color.WHITE : 0x99FFFFFF, active);
+        t.setPadding(dp(12), dp(8), dp(12), dp(8));
+        t.setFocusable(true);
+        t.setOnClickListener(v -> action.run());
+        t.setOnFocusChangeListener((v, f) -> v.setBackground(f ? shape(0x33FFFFFF, 0, 18) : null));
+        Orion.bounce(t);
+        return t;
+    }
+
+    private FrameLayout card(int height) {
+        FrameLayout c = new FrameLayout(this);
+        c.setFocusable(true);
+        c.setPadding(dp(2), dp(2), dp(2), dp(2));
+        c.setBackground(shape(0x22FFFFFF, 0, 14));
+        c.setClipToOutline(true);
+        Orion.bounce(c);
+        return c;
+    }
+
+    // ---- state ------------------------------------------------------------------------------------------------
+
+    private File dirFor(String game) {
+        GameImporter.MAIN_EXE = game + ".exe";
+        File d = game.equals("re2") ? Launcher.re2Dir(this) : GameSlots.folder(this, game);
+        GameImporter.MAIN_EXE = IDS[selected] + ".exe";
+        return d;
+    }
+
+    private boolean ready(int i) {
+        File d = dirFor(IDS[i]);
+        GameImporter.MAIN_EXE = IDS[i] + ".exe";
+        boolean ok = GameImporter.installed(d);
+        GameImporter.MAIN_EXE = IDS[selected] + ".exe";
+        return ok;
+    }
 
     private void select(int i) {
-        if (i == selected) {
-            GamepadFocus.scale(tiles[i], 1.18f);
-            return;
-        }
+        if (i == selected) return;
         selected = i;
         prefs().edit().putString("selected_game", IDS[i]).apply();
-        show();
+        refresh();
         stopTrailer();
         ui.postDelayed(startTrailer, 500);
     }
 
-    private void show() {
+    private void refresh() {
+        int installed = 0;
         for (int i = 0; i < IDS.length; i++) {
-            boolean on = i == selected;
-            tiles[i].setBackground(glass(on ? Color.WHITE : 0x22FFFFFF, on ? Color.WHITE : 0x44FFFFFF, 18));
-            GamepadFocus.scale(tiles[i], on ? 1.18f : 1f);
+            boolean ok = ready(i);
+            if (ok) installed++;
+            cardState[i].setText("RE " + IDS[i].substring(2) + (ok ? "" : "\n" + getString(R.string.hub_not_added)));
+            art[i].setAlpha(ok ? 1f : 0.45f);
+            cards[i].setBackground(shape(0x22FFFFFF, i == selected ? Color.WHITE : 0, 14));
         }
+        count.setText(getString(R.string.hub_my_games, installed));
+        String id = IDS[selected];
+        GameImporter.MAIN_EXE = id + ".exe";
         title.setText(TITLES[selected]);
-        title.setAlpha(0f);
-        title.setTranslationY(dp(14));
-        title.animate().alpha(1f).translationY(0f).setDuration(350).start();
-        GameImporter.MAIN_EXE = IDS[selected] + ".exe";
-        boolean ready = GameImporter.installed(Launcher.gameDir(this));
-        state.setText(ready ? R.string.home_ready : R.string.home_missing);
-        playButton.setText(ready ? R.string.home_play : R.string.home_import);
-        showBackground();
+        boolean ok = ready(selected);
+        List<Integer> dlc = GameContent.installedDlc(dirFor(id));
+        StringBuilder s = new StringBuilder(getString(ok ? R.string.home_ready : R.string.home_missing));
+        s.append("  •  DLC ").append(dlc.size()).append('/').append(GameLibrary.dlcNames(id).size());
+        for (int n = 0; n < dlc.size(); n++) s.append(n == 0 ? ": " : ", ").append(GameLibrary.dlcNames(id).get(dlc.get(n)));
+        meta.setText(s);
+        play.setText(ok ? R.string.home_play : R.string.hub_add);
+        Bitmap cover = cover(selected);
+        hero.setImageBitmap(cover);
+        hero.setBackgroundColor(TINT[selected]);
+    }
+
+    private void playOrAdd() {
+        if (ready(selected)) openSettings(true);
+        else showAddSheet();
     }
 
     /** Play goes through the settings screen's own start path, so drivers, mods and options apply as before. */
-    private void open(boolean play) {
-        stopTrailer();
-        prefs().edit().putString("selected_game", IDS[selected]).apply();
-        startActivity(new Intent(this, Launcher.class).putExtra("autostart", play));
+    private void openSettings(boolean playNow) {
+        startActivity(new Intent(this, Launcher.class).putExtra("autostart", playNow));
     }
 
     // ---- covers -----------------------------------------------------------------------------------------------
@@ -281,45 +374,36 @@ public class HomeActivity extends Activity {
             o.inJustDecodeBounds = false;
             return BitmapFactory.decodeFile(f.getPath(), o);
         }
-        return IDS[i].equals("re3") ? BitmapFactory.decodeResource(getResources(), R.drawable.cover_re3) : null;
-    }
-
-    private void showBackground() {
-        background.setImageBitmap(cover(selected));
-        background.setBackgroundColor(TINT[selected]);
+        return i == 1 ? BitmapFactory.decodeResource(getResources(), R.drawable.cover_re3) : null;
     }
 
     private void loadCover(int i) {
         Bitmap have = cover(i);
-        if (have != null) {
-            tileArt[i].setImageBitmap(have);
-            return;
-        }
-        if (YOUTUBE[i] == null || !online()) return;
+        if (have != null) { art[i].setImageBitmap(have); return; }
+        if (THUMBS[i] == null || !online()) return;
         new Thread(() -> {
             File out = coverFile(i), part = new File(out.getPath() + ".part");
             File dir = out.getParentFile();
             if (dir != null) dir.mkdirs();
             try {
                 HttpURLConnection c = (HttpURLConnection)
-                        new URL("https://img.youtube.com/vi/" + YOUTUBE[i] + "/hqdefault.jpg").openConnection();
+                        new URL("https://img.youtube.com/vi/" + THUMBS[i] + "/hqdefault.jpg").openConnection();
                 c.setConnectTimeout(8000);
                 c.setReadTimeout(8000);
                 try (InputStream in = c.getInputStream(); OutputStream os = new FileOutputStream(part)) {
                     byte[] buf = new byte[16384];
                     for (int n; (n = in.read(buf)) > 0; ) os.write(buf, 0, n);
                 }
-                if (part.renameTo(out)) ui.post(() -> {
-                    tileArt[i].setImageBitmap(cover(i));
-                    if (i == selected) showBackground();
-                });
-            } catch (java.io.IOException e) {
+                if (part.renameTo(out)) ui.post(() -> { art[i].setImageBitmap(cover(i)); refresh(); });
+            } catch (IOException e) {
                 part.delete();
             }
         }).start();
     }
 
-    // ---- trailer ----------------------------------------------------------------------------------------------
+    // ---- trailer ------------------------------------------------------------------------------------------
+
+    private SharedPreferences prefs() { return getSharedPreferences(Launcher.PREFS, MODE_PRIVATE); }
 
     private boolean online() {
         int mode = prefs().getInt(PREF_NET, 1);
@@ -351,19 +435,19 @@ public class HomeActivity extends Activity {
         soundButton.setText(prefs().getBoolean(PREF_SOUND, true) ? R.string.home_sound_on : R.string.home_sound_off);
     }
 
-    private void message(int res) {
-        note = Orion.text(this, getString(res), 13, 0xFFC9CDD6, false);
+    private void note(int res) {
+        TextView note = Orion.text(this, getString(res), 13, 0xFFC9CDD6, false);
         note.setGravity(Gravity.CENTER);
         player.addView(note, new FrameLayout.LayoutParams(-1, -1));
     }
 
     private void startTrailer() {
         ui.removeCallbacks(startTrailer);
-        if (!resumed) return;
+        if (!resumed || overlay != null) return;
         releasePlayer();
-        if (YOUTUBE[selected] == null) startLocal();
-        else if (online()) startYouTube(YOUTUBE[selected]);
-        else message(R.string.home_trailer_offline);
+        if (THUMBS[selected] == null) startLocal();
+        else if (online()) startYouTube(THUMBS[selected]);
+        else note(R.string.home_trailer_offline);
     }
 
     private void startLocal() {
@@ -401,7 +485,7 @@ public class HomeActivity extends Activity {
         try {
             web = new WebView(this);
         } catch (RuntimeException e) {            // no usable WebView on this device
-            message(R.string.home_trailer_offline);
+            note(R.string.home_trailer_offline);
             return;
         }
         web.setBackgroundColor(Color.BLACK);
@@ -434,7 +518,6 @@ public class HomeActivity extends Activity {
             web.destroy();
             web = null;
         }
-        note = null;
     }
 
     private void stopTrailer() {
@@ -442,41 +525,425 @@ public class HomeActivity extends Activity {
         releasePlayer();
     }
 
+    // ---- sheets -----------------------------------------------------------------------------------------------
+
+    /** A panel above the library, in the same window so the gamepad keeps working. */
+    private LinearLayout sheet(String heading) {
+        dismiss();
+        stopTrailer();
+        page.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        overlay = new FrameLayout(this);
+        overlay.setBackgroundColor(0xCC000000);
+        overlay.setClickable(true);
+        LinearLayout panel = column();
+        panel.setPadding(dp(20), dp(16), dp(20), dp(16));
+        panel.setBackground(shape(0xFF17191F, 0, 18));
+        panel.addView(text(heading, 18, Color.WHITE, true), margin(-2, -2, 0, 0));
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(panel);
+        int w = Math.min(dp(520), getResources().getDisplayMetrics().widthPixels - dp(48));
+        FrameLayout.LayoutParams p = new FrameLayout.LayoutParams(w, -2, Gravity.CENTER);
+        p.setMargins(0, dp(14), 0, dp(14));
+        overlay.addView(scroll, p);
+        root.addView(overlay, new FrameLayout.LayoutParams(-1, -1));
+        return panel;
+    }
+
+    private void dismiss() {
+        if (overlay == null) return;
+        root.removeView(overlay);
+        overlay = null;
+        page.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+        ui.postDelayed(startTrailer, 500);
+    }
+
+    private TextView option(LinearLayout into, String name, String detail, Runnable action) {
+        TextView t = button(name + "\n" + detail, false, action);
+        t.setGravity(Gravity.START);
+        t.setTextSize(13);
+        into.addView(t, margin(-1, -2, 0, 8));
+        return t;
+    }
+
+    private void showAddSheet() {
+        LinearLayout p = sheet(getString(R.string.hub_add));
+        option(p, "⟳  " + getString(R.string.hub_scan) + "  ★", getString(R.string.hub_scan_desc), this::startScan)
+                .requestFocus();
+        option(p, "📁  " + getString(R.string.hub_folder), getString(R.string.hub_folder_desc), this::pickFolder);
+        option(p, "🗜  " + getString(R.string.hub_pack), getString(R.string.hub_pack_desc), this::pickPack);
+        option(p, "➕  " + getString(R.string.hub_import_dlc), getString(R.string.hub_dlc_desc), this::pickDlc);
+        p.addView(button(getString(R.string.btn_cancel), false, this::dismiss), margin(-2, -2, 0, 12));
+    }
+
+    private void message(String heading, String body) {
+        LinearLayout p = sheet(heading);
+        p.addView(text(body, 13, 0xFFC9CDD6, false), margin(-1, -2, 0, 10));
+        TextView ok = button("OK", true, this::dismiss);
+        p.addView(ok, margin(-2, -2, 0, 14));
+        ok.requestFocus();
+    }
+
+    // ---- scanning ---------------------------------------------------------------------------------------------
+
+    private boolean canRead() {
+        return Build.VERSION.SDK_INT >= 30 ? Environment.isExternalStorageManager()
+                : checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    /** Downloads needs a permission from Android 10 on; without it only the app's own folder can be scanned. */
+    private void startScan() {
+        if (canRead()) { scan(); return; }
+        LinearLayout p = sheet(getString(R.string.hub_access));
+        p.addView(text(getString(R.string.hub_access_desc), 13, 0xFFC9CDD6, false), margin(-1, -2, 0, 10));
+        TextView allow = button(getString(R.string.hub_allow), true, this::askAccess);
+        p.addView(allow, margin(-2, -2, 0, 14));
+        p.addView(button(getString(R.string.hub_app_only), false, this::scan), margin(-2, -2, 0, 8));
+        allow.requestFocus();
+    }
+
+    private void askAccess() {
+        waitingForAccess = true;
+        if (Build.VERSION.SDK_INT < 30) {
+            requestPermissions(new String[] { Manifest.permission.READ_EXTERNAL_STORAGE }, ASK_READ);
+            return;
+        }
+        try {
+            startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                    Uri.parse("package:" + getPackageName())));
+        } catch (RuntimeException e) {
+            startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+        }
+    }
+
+    @Override public void onRequestPermissionsResult(int req, String[] names, int[] results) {
+        if (req == ASK_READ && canRead()) { waitingForAccess = false; scan(); }
+    }
+
+    /** One pack found by a scan, with where it lies. */
+    private static final class Found {
+        final GameLibrary.Pack pack;
+        final boolean own;      // inside the app's folder
+        boolean download;       // from Download: deleted once installed
+        Found(GameLibrary.Pack pack, boolean own) { this.pack = pack; this.own = own; }
+    }
+
+    /** First Download, then the app's own game folders (Android/data/ch.plum.re2recomp/files/game). */
+    private void scan() {
+        LinearLayout p = sheet(getString(R.string.hub_scanning));
+        TextView stage = text("", 13, 0xFFC9CDD6, false);
+        p.addView(stage, margin(-1, -2, 0, 10));
+        p.addView(new ProgressBar(this), margin(-2, -2, 0, 10));
+        boolean downloads = canRead();
+        File download = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+        List<File> own = Launcher.allImportDirs(this);
+        View mine = overlay;
+        new Thread(() -> {
+            List<Found> found = new ArrayList<>();
+            List<String> errors = new ArrayList<>();
+            if (downloads) {
+                ui.post(() -> stage.setText(getString(R.string.hub_stage, 1, download.getPath())));
+                for (GameLibrary.Pack k : GameLibrary.analyze(GameLibrary.walk(download), "Download", errors))
+                    {
+                    Found f = new Found(k, false);
+                    f.download = true;
+                    found.add(f);
+                }
+            }
+            for (File dir : own) {
+                ui.post(() -> stage.setText(getString(R.string.hub_stage, 2, dir.getPath())));
+                for (GameLibrary.Pack k : GameLibrary.analyze(GameLibrary.walk(dir), "game", errors))
+                    found.add(new Found(k, true));
+            }
+            // cancelled with B / Back while scanning: keep quiet
+            ui.post(() -> { if (overlay == mine) results(found, errors, downloads); });
+        }, "scan").start();
+    }
+
+    private void results(List<Found> found, List<String> errors, boolean downloads) {
+        LinearLayout p = sheet(getString(R.string.hub_found, found.size()));
+        if (!downloads) p.addView(text(getString(R.string.hub_no_download), 12, 0xFFFFAD66, false), margin(-1, -2, 0, 6));
+        if (found.stream().anyMatch(f -> f.download))
+            p.addView(text(getString(R.string.hub_delete_note), 12, 0xFFFFD093, false), margin(-1, -2, 0, 6));
+        List<Found> picks = new ArrayList<>();
+        List<CheckBox> boxes = new ArrayList<>();
+        for (Found f : found) {
+            GameLibrary.Pack k = f.pack;
+            boolean here = k.installedIn(dirFor(k.game));
+            StringBuilder s = new StringBuilder("RE ").append(k.game.substring(2)).append("  •  ")
+                    .append(k.base ? getString(R.string.hub_game) : "DLC");
+            if (!k.dlc.isEmpty()) s.append("  •  DLC ×").append(k.dlc.size());
+            s.append(String.format("  •  %.2f GB", k.bytes() / 1e9)).append('\n').append(k.label);
+            for (int id : k.dlc) s.append("\n   + ").append(GameLibrary.dlcNames(k.game).get(id));
+            if (here) s.append("\n✓ ").append(getString(f.download ? R.string.hub_installed_delete : R.string.hub_installed));
+            CheckBox box = new CheckBox(this);
+            box.setText(s);
+            box.setTextColor(Color.WHITE);
+            box.setTextSize(12);
+            box.setEnabled(!here || f.download);
+            // of two copies of one game only the first is ticked
+            box.setChecked(!here && (!k.base || picks.stream().noneMatch(o -> o.pack.base && o.pack.game.equals(k.game))));
+            p.addView(box, margin(-1, -2, 0, 6));
+            picks.add(f);
+            boxes.add(box);
+        }
+        if (found.isEmpty()) p.addView(text(getString(R.string.hub_nothing), 13, 0xFFC9CDD6, false), margin(-1, -2, 0, 10));
+        for (String e : errors) p.addView(text("⚠ " + e, 11, Orion.DANGER, false), margin(-1, -2, 0, 4));
+        LinearLayout actions = row();
+        if (!found.isEmpty()) actions.addView(button(getString(R.string.hub_import), true, () -> {
+            List<Found> chosen = new ArrayList<>();
+            for (int i = 0; i < boxes.size(); i++) if (boxes.get(i).isChecked()) chosen.add(picks.get(i));
+            if (!chosen.isEmpty()) install(chosen, found);
+        }));
+        actions.addView(button(getString(R.string.hub_folder), false, this::pickFolder), margin(-2, -2, 8, 0));
+        actions.addView(button(getString(R.string.btn_cancel), false, this::dismiss), margin(-2, -2, 8, 0));
+        p.addView(actions, margin(-1, -2, 0, 12));
+        actions.getChildAt(0).requestFocus();
+        refresh();
+    }
+
+    // ---- installing -------------------------------------------------------------------------------------------
+
+    private void install(List<Found> chosen, List<Found> all) {
+        chosen.sort((a, b) -> Boolean.compare(b.pack.base, a.pack.base));     // games before their DLC
+        LinearLayout p = sheet(getString(R.string.hub_importing));
+        TextView status = text("", 12, 0xFFC9CDD6, false);
+        ProgressBar bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(1000);
+        p.addView(status, margin(-1, -2, 0, 10));
+        p.addView(bar, margin(-1, -2, 0, 8));
+        job = new GameLibrary.Job((file, done, total) -> ui.post(() -> {
+            bar.setProgress(total > 0 ? (int) (done * 1000 / total) : 0);
+            status.setText(String.format("%s\n%.2f / %.2f GB", file, done / 1e9, total / 1e9));
+        }));
+        TextView cancel = button(getString(R.string.btn_cancel), false, () -> job.cancelled = true);
+        p.addView(cancel, margin(-2, -2, 0, 12));
+        cancel.requestFocus();
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        GameLibrary.Job running = job;
+        new Thread(() -> {
+            StringBuilder report = new StringBuilder();
+            String last = null;
+            java.util.Set<GameLibrary.Pack> ok = new java.util.HashSet<>();
+            for (Found f : chosen) {
+                GameLibrary.Pack k = f.pack;
+                File dest = dirFor(k.game);
+                dest.mkdirs();
+                // files already in the app's folder are moved into place instead of stored twice
+                boolean move = f.own;
+                try {
+                    running.install(k, dest, move, GameImporter.freeBytes(dest), f.download);
+                    if (f.download) ok.add(k);
+                    last = k.game;
+                    report.append("✓ ").append(k.label).append('\n');
+                    try {
+                        new ModManager(GameSlots.user(this, k.game), dest).apply();
+                    } catch (Exception e) {
+                        report.append(getString(R.string.imp_mods_failed, String.valueOf(e.getMessage()))).append('\n');
+                    }
+                } catch (GameLibrary.Cancelled e) {
+                    report.append(getString(R.string.imp_cancelled));
+                    break;
+                } catch (GameLibrary.NoSpace e) {
+                    report.append("✗ ").append(k.label).append(": ")
+                            .append(getString(R.string.imp_low_space, e.need / 1e9, e.free / 1e9)).append('\n');
+                } catch (IOException | RuntimeException | LinkageError e) {
+                    report.append("✗ ").append(k.label).append(": ")
+                            .append(getString(R.string.imp_failed, String.valueOf(e.getMessage()))).append('\n');
+                }
+            }
+            if (!ok.isEmpty()) {
+                List<GameLibrary.Pack> scanned = new ArrayList<>();
+                for (Found f : all) if (f.download) scanned.add(f.pack);
+                GameLibrary.Cleanup c = GameLibrary.cleanup(scanned, ok,
+                        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS));
+                report.append('\n').append(getString(R.string.hub_deleted, c.freed / 1e9));
+                if (!c.kept.isEmpty()) report.append('\n').append(getString(R.string.hub_kept, String.join(", ", c.kept)));
+            }
+            String done = last;
+            ui.post(() -> {
+                job = null;
+                closeFds();
+                getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                if (done != null) for (int i = 0; i < IDS.length; i++) if (IDS[i].equals(done)) select(i);
+                message(getString(R.string.hub_result), report.toString().trim());
+                refresh();
+            });
+        }, "import").start();
+    }
+
+    private void closeFds() {
+        for (ParcelFileDescriptor fd : fds) try { fd.close(); } catch (IOException ignored) { }
+        fds.clear();
+    }
+
+    // ---- choosing by hand -------------------------------------------------------------------------------------
+
+    private void pickFolder() { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE), PICK_FOLDER); }
+
+    private void pickPack() { pickDocuments(PICK_PACK, false); }
+
+    private void pickDlc() { pickDocuments(PICK_DLC, true); }
+
+    private void pickDocuments(int req, boolean many) {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("*/*");
+        i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, many);
+        startActivityForResult(i, req);
+    }
+
+    @Override protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (res != RESULT_OK || data == null || job != null) return;
+        List<Uri> uris = new ArrayList<>();
+        if (data.getClipData() != null)
+            for (int i = 0; i < data.getClipData().getItemCount(); i++) uris.add(data.getClipData().getItemAt(i).getUri());
+        else if (data.getData() != null) uris.add(data.getData());
+        if (uris.isEmpty()) return;
+        LinearLayout p = sheet(getString(R.string.hub_scanning));
+        p.addView(new ProgressBar(this), margin(-2, -2, 0, 10));
+        View mine = overlay;
+        new Thread(() -> {
+            List<String> errors = new ArrayList<>();
+            List<Found> found = new ArrayList<>();
+            try {
+                List<GameLibrary.Src> files = new ArrayList<>();
+                if (req == PICK_FOLDER) {
+                    String id = DocumentsContract.getTreeDocumentId(uris.get(0));
+                    // the folder's own name stays in the path: it can be a DLC's number
+                    listTree(uris.get(0), id, lastName(id) + "/", 0, files);
+                } else {
+                    for (Uri u : uris) files.add(document(u));
+                }
+                for (GameLibrary.Pack k : GameLibrary.analyze(files, getString(R.string.hub_chosen), errors))
+                    if (req != PICK_DLC || !k.dlc.isEmpty()) found.add(new Found(req == PICK_DLC ? dlcOnly(k) : k, false));
+            } catch (Exception e) {
+                errors.add(String.valueOf(e.getMessage()));
+            }
+            ui.post(() -> {
+                if (overlay != mine) return;
+                if (!found.isEmpty()) results(found, errors, true);
+                else message(getString(R.string.hub_nothing), getString(req == PICK_DLC ? R.string.hub_bad_dlc
+                        : R.string.hub_bad_game) + (errors.isEmpty() ? "" : "\n\n" + String.join("\n", errors)));
+            });
+        }, "inspect").start();
+    }
+
+    /** "Import DLC" on a full game pack takes only the DLC files out of it. */
+    private static GameLibrary.Pack dlcOnly(GameLibrary.Pack k) {
+        if (!k.base) return k;
+        GameLibrary.Pack only = new GameLibrary.Pack(k.game, k.label, false);
+        only.archive = k.archive;
+        only.dlc.addAll(k.dlc);
+        for (GameLibrary.Item i : k.items)
+            for (int id : k.dlc)
+                if (i.target.startsWith(id + "/") || i.target.toLowerCase().endsWith("_" + id + ".pak")) {
+                    only.items.add(i);
+                    break;
+                }
+        return only;
+    }
+
+    private static String lastName(String docId) {
+        return docId.substring(Math.max(docId.lastIndexOf('/'), docId.lastIndexOf(':')) + 1);
+    }
+
+    private void listTree(Uri tree, String docId, String prefix, int depth, List<GameLibrary.Src> out) throws IOException {
+        try (Cursor c = getContentResolver().query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId),
+                new String[] { DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                        DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.COLUMN_SIZE }, null, null, null)) {
+            // a folder that cannot be listed must not pass as an empty one
+            if (c == null) throw new IOException(prefix);
+            while (c.moveToNext()) {
+                String name = c.getString(1);
+                if (DocumentsContract.Document.MIME_TYPE_DIR.equals(c.getString(2))) {
+                    if (depth < 8) listTree(tree, c.getString(0), prefix + name + "/", depth + 1, out);
+                } else {
+                    out.add(source(DocumentsContract.buildDocumentUriUsingTree(tree, c.getString(0)),
+                            prefix + name, c.getLong(3)));
+                }
+            }
+        }
+    }
+
+    private GameLibrary.Src source(Uri uri, String path, long size) {
+        return new GameLibrary.Src(path, size, null, () -> getContentResolver().openInputStream(uri), () -> {
+            ParcelFileDescriptor fd = getContentResolver().openFileDescriptor(uri, "r");
+            if (fd == null) throw new IOException(path);
+            synchronized (fds) { fds.add(fd); }
+            return new ParcelFileDescriptor.AutoCloseInputStream(fd).getChannel();
+        });
+    }
+
+    /** A single picked document; a bare re_dlc_000.pak gets its DLC number from the folder it came from. */
+    private GameLibrary.Src document(Uri uri) throws IOException {
+        try (Cursor c = getContentResolver().query(uri,
+                new String[] { OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE }, null, null, null)) {
+            if (c == null || !c.moveToFirst()) throw new IOException(String.valueOf(uri));
+            String name = c.getString(0);
+            if (name.equalsIgnoreCase("re_dlc_000.pak")) {
+                String id = String.valueOf(uri.getLastPathSegment());
+                String[] parts = id.split("[/:]");
+                if (parts.length > 1) name = parts[parts.length - 2] + "/" + name;
+            }
+            return source(uri, name, c.getLong(1));
+        }
+    }
+
     // ---- lifecycle and gamepad --------------------------------------------------------------------------------
 
     @Override protected void onResume() {
         super.onResume();
+        if (page == null) return;
         resumed = true;
-        for (int i = 0; i < IDS.length; i++) if (IDS[i].equals(Launcher.selected(this))) selected = i;
-        show();
         ui.postDelayed(startTrailer, 500);
+        for (int i = 0; i < IDS.length; i++) if (IDS[i].equals(Launcher.selected(this))) selected = i;
+        Intent b = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        if (b != null) battery.setText("🔋 " + b.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) * 100
+                / Math.max(1, b.getIntExtra(BatteryManager.EXTRA_SCALE, 100)) + "%");
+        refresh();
+        if (waitingForAccess && canRead()) { waitingForAccess = false; scan(); }
     }
 
     @Override protected void onPause() {
         resumed = false;
-        stopTrailer();
+        if (player != null) stopTrailer();
         super.onPause();
     }
 
-    /** D-pad and stick move the focus (Android does that); shoulders switch game, Y is sound, X is settings. */
+    @SuppressWarnings("deprecation")
+    @Override public void onBackPressed() {
+        if (job != null) job.cancelled = true;
+        else if (overlay != null) dismiss();
+        else super.onBackPressed();
+    }
+
+    @Override protected void onDestroy() {
+        if (job != null) job.cancelled = true;
+        super.onDestroy();
+    }
+
+    /** A select, B back, X settings, Y add a game, shoulders switch game. */
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
         int k = e.getKeyCode();
         boolean press = e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0;
-        if (k == KeyEvent.KEYCODE_BUTTON_L1 || k == KeyEvent.KEYCODE_BUTTON_R1) {
-            if (press) {
-                int next = (selected + (k == KeyEvent.KEYCODE_BUTTON_R1 ? 1 : IDS.length - 1)) % IDS.length;
-                select(next);
-                tiles[next].requestFocus();
-            }
-            return true;
-        }
-        if (k == KeyEvent.KEYCODE_BUTTON_Y) { if (press) toggleSound(); return true; }
-        if (k == KeyEvent.KEYCODE_BUTTON_X) { if (press) open(false); return true; }
         if (k == KeyEvent.KEYCODE_BUTTON_A) {
             View f = getCurrentFocus();
             if (press && f != null) f.performClick();
             return true;
         }
+        if (k == KeyEvent.KEYCODE_BUTTON_SELECT) { if (press) toggleSound(); return true; }
+        if (k == KeyEvent.KEYCODE_BUTTON_B) { if (press) onBackPressed(); return true; }
+        if (overlay == null && (k == KeyEvent.KEYCODE_BUTTON_L1 || k == KeyEvent.KEYCODE_BUTTON_R1)) {
+            if (press) {
+                int next = (selected + (k == KeyEvent.KEYCODE_BUTTON_R1 ? 1 : IDS.length - 1)) % IDS.length;
+                select(next);
+                cards[next].requestFocus();
+            }
+            return true;
+        }
+        if (overlay == null && k == KeyEvent.KEYCODE_BUTTON_Y) { if (press) showAddSheet(); return true; }
+        if (overlay == null && k == KeyEvent.KEYCODE_BUTTON_X) { if (press) openSettings(false); return true; }
         return super.dispatchKeyEvent(e);
     }
 

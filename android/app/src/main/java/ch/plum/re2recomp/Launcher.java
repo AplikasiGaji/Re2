@@ -16,7 +16,6 @@ import android.os.Looper;
 import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
@@ -37,7 +36,7 @@ import java.util.Locale;
  * (Auto / Bundled Turnip / System / Custom .zip/.so), saves, presets, and launches the game.
  */
 public class Launcher extends Activity {
-    private static final int PICK_FOLDER = 1, PICK_PACK = 2, PICK_DRIVER = 3, EXPORT_LOG = 4;
+    private static final int PICK_DRIVER = 3, EXPORT_LOG = 4;
     static final String PREFS = "re2recomp";
     static final String PREF_RES = "res_mode";     // 540 | 720 | 900 | native
     static final String PREF_PRESET = "gfx_preset"; // low | balanced | high
@@ -47,7 +46,7 @@ public class Launcher extends Activity {
 
     private TextView status, helpView;
     private ProgressBar bar;
-    private TextView play, importBtn, packBtn, cancelBtn;
+    private TextView play, cancelBtn;
     private TextView presetBtn, resBtn, fpsBtn, touchBtn, drvBtn, importDrvBtn, removeDrvBtn, clearJitBtn, copyLogBtn, exportLogBtn;
     private android.os.ParcelFileDescriptor packFd;
     private GameImporter importer;
@@ -227,6 +226,35 @@ public class Launcher extends Activity {
     }
 
     private Orion.Row perfRow;
+    private TextView[] categories;
+    private static int category;
+
+    private TextView headerTab(String label, boolean active, Runnable action) {
+        TextView t = Orion.text(this, label, active ? 17 : 15, active ? Color.WHITE : 0x99FFFFFF, active);
+        t.setPadding(dp(12), dp(8), dp(12), dp(8));
+        if (action != null) {
+            Orion.press(t, 0, 0, 18);
+            t.setOnClickListener(v -> action.run());
+        }
+        return t;
+    }
+
+    /** Shoulders switch the category, B goes back to the library. */
+    @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) {
+        int k = e.getKeyCode();
+        boolean press = e.getAction() == android.view.KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0;
+        if (k == android.view.KeyEvent.KEYCODE_BUTTON_L1 || k == android.view.KeyEvent.KEYCODE_BUTTON_R1) {
+            if (press && categories != null) {
+                int n = categories.length;
+                TextView next = categories[(category + (k == android.view.KeyEvent.KEYCODE_BUTTON_R1 ? 1 : n - 1)) % n];
+                next.callOnClick();
+                next.requestFocus();
+            }
+            return true;
+        }
+        if (k == android.view.KeyEvent.KEYCODE_BUTTON_B) { if (press) finish(); return true; }
+        return super.dispatchKeyEvent(e);
+    }
 
     /** The game runs in its own process and writes settings there: reload the file when it changed. */
     @SuppressWarnings("deprecation")
@@ -476,55 +504,22 @@ public class Launcher extends Activity {
         setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
         immersive();
 
-        // left: the game, its state and the main buttons
-        LinearLayout left = new LinearLayout(this);
-        left.setOrientation(LinearLayout.VERTICAL);
-        left.setGravity(android.view.Gravity.CENTER_VERTICAL);
-
-        TextView title = Orion.text(this, getString(R.string.app_name), 34, Orion.AMBER, true);
-        left.addView(title);
-
-        TextView sub = Orion.text(this, getString((!BuildConfig.LAZY_JIT || Re2Activity.hasBundledAot(this)) ? R.string.subtitle_aot : R.string.subtitle_lazy, BuildConfig.VERSION_NAME), 13, Orion.INK_SOFT, false);
-        sub.setPadding(0, dp(6), 0, dp(18));
-        left.addView(sub);
-
-        LinearLayout card = Orion.group(this, null);
-        card.setPadding(dp(14), dp(14), dp(14), dp(14));
-        status = Orion.text(this, "", 14, Orion.INK, false);
+        // the selected game's state and the play button, at the foot of the category rail
+        status = Orion.text(this, "", 13, Orion.INK, false);
         status.setLineSpacing(0, 1.15f);
-        card.addView(status);
         bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
         bar.setMax(1000);
         bar.setVisibility(View.GONE);
         bar.setProgressTintList(android.content.res.ColorStateList.valueOf(Orion.AMBER));
         bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(0x33FFFFFF));
-        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(10));
-        bp.topMargin = dp(10);
-        card.addView(bar, bp);
-        left.addView(card, Orion.stack(this, 0));
-
-        play = Orion.button(this, getString(R.string.btn_play), true, this::startGame);
-        play.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
-        left.addView(play, Orion.stack(this, 14));
-
-        LinearLayout imports = new LinearLayout(this);
-        imports.setOrientation(LinearLayout.HORIZONTAL);
-        importBtn = Orion.button(this, getString(R.string.btn_import_folder), false, this::pickFolder);
-        packBtn = Orion.button(this, getString(R.string.btn_import_pack), false, this::pickPack);
         cancelBtn = Orion.button(this, getString(R.string.btn_cancel), false, () -> { if (importer != null) importer.cancel(); });
         cancelBtn.setVisibility(View.GONE);
-        LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        half.rightMargin = dp(8);
-        imports.addView(importBtn, half);
-        imports.addView(packBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        imports.addView(cancelBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        left.addView(imports, Orion.stack(this, 10));
-
-        helpView = Orion.text(this, "", 11, Orion.INK_FAINT, false);
+        play = Orion.button(this, getString(R.string.btn_play), false, this::startGame);
+        Orion.press(play, Color.WHITE, 0, 24);
+        play.setTextColor(Orion.ON_AMBER);
+        helpView = Orion.text(this, "", 11, Orion.INK_SOFT, false);
         helpView.setLineSpacing(0, 1.15f);
-        left.addView(helpView, Orion.stack(this, 16));
-
-        // right: the settings, as Orion's setting groups
+        helpView.setPadding(dp(14), dp(12), dp(14), dp(12));
         LinearLayout right = new LinearLayout(this);
         right.setOrientation(LinearLayout.VERTICAL);
 
@@ -559,7 +554,6 @@ public class Launcher extends Activity {
             perfRow.set(on ? "On" : "Off");
         });
         gfx.addView(perfRow.view);
-        right.addView(gfx, Orion.stack(this, 0));
 
         LinearLayout vk = Orion.group(this, getString(R.string.o_group_driver));
         drvBtn = settingRow(vk, this::cycleDriver);
@@ -576,7 +570,6 @@ public class Launcher extends Activity {
             }
         });
         removeDrvBtn.setText(R.string.btn_remove_driver);
-        right.addView(vk, Orion.stack(this, 12));
 
         LinearLayout ctl = Orion.group(this, getString(R.string.o_group_controls));
         touchBtn = settingRow(ctl, () -> {
@@ -588,7 +581,6 @@ public class Launcher extends Activity {
         });
         TextView editPad = settingRow(ctl, this::editShoulders);
         editPad.setText(R.string.pad_edit);
-        right.addView(ctl, Orion.stack(this, 12));
         updateSettingButtons();
 
         LinearLayout tools = Orion.group(this, getString(R.string.o_group_tools));
@@ -612,34 +604,17 @@ public class Launcher extends Activity {
         copyLogBtn.setText(R.string.btn_copy_log);
         exportLogBtn = settingRow(tools, this::exportRuntimeLog);
         exportLogBtn.setText(R.string.btn_export_log);
-        right.addView(tools, Orion.stack(this, 12));
 
-        ScrollView rightScroll = new ScrollView(this);
-        rightScroll.setVerticalScrollBarEnabled(false);
-        rightScroll.addView(right);
-
-        LinearLayout cols = new LinearLayout(this);
-        cols.setOrientation(LinearLayout.HORIZONTAL);
-        cols.setPadding(dp(28), dp(16), dp(28), dp(16));
-        ScrollView leftScroll = new ScrollView(this);
-        leftScroll.setVerticalScrollBarEnabled(false);
-        leftScroll.setFillViewport(true);
-        leftScroll.addView(left, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        LinearLayout.LayoutParams lw = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
-        lw.rightMargin = dp(24);
-        cols.addView(leftScroll, lw);
-        cols.addView(rightScroll, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
-
-        android.widget.FrameLayout root = new android.widget.FrameLayout(this);
-        root.addView(Orion.backdrop(this), new android.widget.FrameLayout.LayoutParams(-1, -1));
-        root.addView(cols, new android.widget.FrameLayout.LayoutParams(-1, -1));
-        SnowView snow = new SnowView(this);
-        root.addView(snow, new android.widget.FrameLayout.LayoutParams(-1, -1));
-        root.setFitsSystemWindows(false);
-        tools.addView(Orion.row(this, "Import save data", "File .bin atau .zip, disimpan di Android/obb", null, null,
-                () -> { SaveData.pick(this); }).view);
+        LinearLayout saveGroup = Orion.group(this, getString(R.string.hub_cat_save));
+        saveGroup.addView(Orion.row(this, getString(R.string.hub_import_save), getString(R.string.hub_import_save_desc),
+                null, null, () -> SaveData.pick(this)).view);
+        saveGroup.addView(Orion.row(this, getString(R.string.hub_save_folder), saveDir(this).getAbsolutePath(),
+                null, null, null).view);
         tools.addView(Orion.row(this, "Check update", "Build " + BuildConfig.VERSION_CODE, null, null,
                 () -> Updater.check(this, true, status::setText)).view);
+        android.widget.FrameLayout root = new android.widget.FrameLayout(this);
+        root.addView(Orion.backdrop(this), new android.widget.FrameLayout.LayoutParams(-1, -1));
+        SnowView snow = new SnowView(this);
         Orion.Row[] sr = new Orion.Row[1];
         sr[0] = Orion.row(this, "Snowfall", null, SnowView.enabled(this) ? "On" : "Off", null, () -> {
             SnowView.setEnabled(this, !SnowView.enabled(this));
@@ -647,13 +622,81 @@ public class Launcher extends Activity {
             snow.invalidate();
         });
         tools.addView(sr[0].view);
-        left.addView(Orion.segmented(this, new String[] { "RE 2", "RE 3", "RE 7" },
-                java.util.Arrays.asList(GAMES).indexOf(selected(this)), i -> {
-                    if (importer != null) { status.setText("Tunggu impor selesai dulu"); return; }
-                    getSharedPreferences(PREFS, MODE_PRIVATE).edit()
-                            .putString("selected_game", GAMES[i]).apply();
-                    recreate();
-                }), 0, Orion.stack(this, 0));
+        LinearLayout about = Orion.group(this, getString(R.string.hub_cat_info));
+        about.addView(Orion.text(this, getString((!BuildConfig.LAZY_JIT || Re2Activity.hasBundledAot(this))
+                ? R.string.subtitle_aot : R.string.subtitle_lazy, BuildConfig.VERSION_NAME), 13, Orion.INK, false));
+        about.addView(helpView);
+
+        LinearLayout page = new LinearLayout(this);
+        page.setOrientation(LinearLayout.VERTICAL);
+        page.setPadding(dp(28), dp(12), dp(28), dp(12));
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        top.addView(headerTab("‹  " + getString(R.string.hub_tab_library), false, this::finish));
+        top.addView(headerTab(getString(R.string.home_mods), false, () -> startActivity(
+                new Intent(this, ModsActivity.class).putExtra("game", selected(this)))));
+        top.addView(headerTab(getString(R.string.hub_tab_settings), true, null));
+        top.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
+        top.addView(Orion.text(this, "RE " + selected(this).substring(2), 14, Orion.INK_SOFT, true));
+        page.addView(top);
+
+        LinearLayout[] panels = { gfx, vk, ctl, saveGroup, tools, about };
+        String[] names = { getString(R.string.o_group_graphics), getString(R.string.o_group_driver),
+                getString(R.string.o_group_controls), getString(R.string.hub_cat_save),
+                getString(R.string.o_group_tools), getString(R.string.hub_cat_info) };
+        LinearLayout rail = new LinearLayout(this);
+        rail.setOrientation(LinearLayout.VERTICAL);
+        categories = new TextView[panels.length];
+        for (int i = 0; i < panels.length; i++) {
+            final int at = i;
+            categories[i] = Orion.button(this, names[i], false, () -> {
+                category = at;
+                for (int k = 0; k < panels.length; k++) {
+                    panels[k].setVisibility(k == at ? View.VISIBLE : View.GONE);
+                    categories[k].setSelected(k == at);
+                    Orion.press(categories[k], k == at ? 0xE6FFFFFF : 0x1AFFFFFF, k == at ? 0 : 0x38FFFFFF, 24);
+                    categories[k].setTextColor(k == at ? Orion.ON_AMBER : Orion.INK);
+                }
+                panels[at].setAlpha(0f);
+                panels[at].setTranslationY(dp(14));
+                panels[at].animate().alpha(1f).translationY(0f).setDuration(280).start();
+            });
+            categories[i].setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            categories[i].setPadding(dp(10), dp(9), dp(10), dp(9));
+            rail.addView(categories[i], Orion.stack(this, 6));
+            right.addView(panels[i], Orion.stack(this, 0));
+        }
+        ScrollView railScroll = new ScrollView(this);
+        railScroll.setVerticalScrollBarEnabled(false);
+        railScroll.addView(rail);
+        LinearLayout side = new LinearLayout(this);
+        side.setOrientation(LinearLayout.VERTICAL);
+        side.addView(railScroll, new LinearLayout.LayoutParams(-1, 0, 1f));
+        side.addView(play, Orion.stack(this, 8));
+
+        LinearLayout content = new LinearLayout(this);
+        content.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout card = Orion.group(this, null);
+        card.setPadding(dp(14), dp(10), dp(14), dp(10));
+        card.addView(status);
+        card.addView(bar, new LinearLayout.LayoutParams(-1, dp(10)));
+        card.addView(cancelBtn);
+        content.addView(card, Orion.stack(this, 0));
+        content.addView(right, Orion.stack(this, 10));
+        ScrollView scroll = new ScrollView(this);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.addView(content);
+
+        LinearLayout cols = new LinearLayout(this);
+        cols.setPadding(0, dp(8), 0, 0);
+        LinearLayout.LayoutParams sw = new LinearLayout.LayoutParams(dp(170), -1);
+        sw.rightMargin = dp(18);
+        cols.addView(side, sw);
+        cols.addView(scroll, new LinearLayout.LayoutParams(0, -1, 1f));
+        page.addView(cols, new LinearLayout.LayoutParams(-1, 0, 1f));
+        root.addView(page, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        root.addView(snow, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        categories[Math.min(category, panels.length - 1)].callOnClick();
         namesFollowGame(status);
         namesFollowGame(helpView);
         setContentView(root);
@@ -664,6 +707,7 @@ public class Launcher extends Activity {
         Updater.check(this, false, status::setText);
         if (getIntent().getBooleanExtra("autostart", false) && GameImporter.installed(gameDir(this))) {
             startGame();
+            finish();   // leaving the game returns to the library
         }
         getIntent().removeExtra("autostart");   // a later recreate() must not start the game again
         GamepadFocus.attach(this);
@@ -727,8 +771,6 @@ public class Launcher extends Activity {
 
     private void setBusy(boolean busy) {
         play.setEnabled(!busy && GameImporter.installed(gameDir(this)));
-        importBtn.setEnabled(!busy);
-        packBtn.setEnabled(!busy);
         cancelBtn.setVisibility(busy ? View.VISIBLE : View.GONE);
         bar.setVisibility(busy ? View.VISIBLE : View.GONE);
     }
@@ -784,7 +826,7 @@ public class Launcher extends Activity {
         SharedPreferences prefs = getSharedPreferences(PREFS, MODE_PRIVATE);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(0xff0c0d10);
+        root.setBackgroundColor(0xff0b0c0f);
         android.widget.FrameLayout preview = new android.widget.FrameLayout(this);
         root.addView(preview, new LinearLayout.LayoutParams(-1, 0, 1));
         PadView pad = new PadView(this, "on", PadView.loadPositions(prefs), true);
@@ -805,9 +847,9 @@ public class Launcher extends Activity {
         bar.setPadding(dp(12), dp(4), dp(12), dp(4));
         TextView hint = new TextView(this);
         hint.setText(R.string.pad_hint);
-        hint.setTextColor(0xff79e5ce);
+        hint.setTextColor(Orion.AMBER);
         bar.addView(hint, new LinearLayout.LayoutParams(0, -2, 1));
-        Button smaller = new Button(this), larger = new Button(this);
+        TextView smaller = Orion.button(this, "", false, null), larger = Orion.button(this, "", false, null);
         smaller.setText(R.string.pad_minus);
         larger.setText(R.string.pad_plus);
         smaller.setContentDescription(getString(R.string.pad_smaller));
@@ -826,7 +868,7 @@ public class Launcher extends Activity {
         });
         smaller.setOnClickListener(v -> { if (!pad.resize(-10)) hint.setText(R.string.pad_blocked); });
         larger.setOnClickListener(v -> { if (!pad.resize(10)) hint.setText(R.string.pad_blocked); });
-        Button reset = new Button(this), cancel = new Button(this), save = new Button(this);
+        TextView reset = Orion.button(this, "", false, null), cancel = Orion.button(this, "", false, null), save = Orion.button(this, "", true, null);
         reset.setText(R.string.pad_reset);
         cancel.setText(R.string.btn_cancel);
         save.setText(R.string.pad_save);
@@ -867,24 +909,11 @@ public class Launcher extends Activity {
         startActivity(i);
     }
 
-    private void pickPack() {
-        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        i.addCategory(Intent.CATEGORY_OPENABLE);
-        i.setType("*/*");
-        i.putExtra(Intent.EXTRA_MIME_TYPES, new String[] { "application/zip", "application/x-zip-compressed", "application/octet-stream" });
-        startActivityForResult(i, PICK_PACK);
-    }
-
     private void pickDriver() {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("*/*");
         startActivityForResult(i, PICK_DRIVER);
-    }
-
-    private void pickFolder() {
-        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
-        startActivityForResult(i, PICK_FOLDER);
     }
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
@@ -928,38 +957,5 @@ public class Launcher extends Activity {
             }, "drv-import").start();
             return;
         }
-        if (req == PICK_PACK && res == RESULT_OK && data != null && data.getData() != null) {
-            Uri doc = data.getData();
-            try {
-                packFd = getContentResolver().openFileDescriptor(doc, "r");
-                if (packFd == null) { status.setText(R.string.status_pack_unreadable); return; }
-                unpack(null, () -> {
-                    try { android.provider.DocumentsContract.deleteDocument(getContentResolver(), doc); } catch (Exception ignored) { }
-                });
-            } catch (Exception e) {
-                status.setText(getString(R.string.status_pack_unreadable_err, String.valueOf(e.getMessage())));
-            }
-            return;
-        }
-        if (req != PICK_FOLDER || res != RESULT_OK || data == null || data.getData() == null) return;
-        Uri tree = data.getData();
-        setBusy(true);
-        File dest = bestImportDir(this);
-        importer = new GameImporter(this, dest, (file, done, total, bps) -> ui.post(() -> {
-            bar.setProgress(total > 0 ? (int) (done * 1000 / total) : 0);
-            String rate = bps > 0 ? String.format(Locale.ROOT, " (%.0f MB/s)", bps / 1e6) : "";
-            status.setText(getString(R.string.progress_copying, file, done / 1e9, total / 1e9, rate));
-        }));
-        new Thread(() -> {
-            GameImporter.Result imported = importer.importTree(tree);
-            final GameImporter.Result r = imported.ok ? reapplyMods(imported) : imported;
-            ui.post(() -> {
-                importer = null;
-                setBusy(false);
-                refresh();
-                if (!r.ok || !GameImporter.installed(gameDir(this))) status.setText(r.message);
-                else status.setText(getString(R.string.status_ready_to_play, r.message));
-            });
-        }, "import").start();
     }
 }

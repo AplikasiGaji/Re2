@@ -29,15 +29,15 @@ import java.util.Random;
  */
 final class Orion {
     static final int NIGHT = 0xFF000000;
-    static final int AMBER = 0xFFFFAD66;
-    static final int AMBER_LIGHT = 0xFFFFD093;
-    static final int AMBER_DEEP = 0xFFFF9747;
-    static final int ON_AMBER = 0xFF241204;
+    static final int AMBER = 0xFF8FBCFF;
+    static final int AMBER_LIGHT = 0xFFC4DBFF;
+    static final int AMBER_DEEP = 0xFF4C8DFF;
+    static final int ON_AMBER = 0xFF0B0C0F;
     static final int INK = 0xFFF5F5F7;
     static final int INK_SOFT = 0xADEBEBF0;
     static final int INK_FAINT = 0x75EBEBF0;
     static final int DANGER = 0xFFFF7B72;
-    static final int CARD = 0xF20A0A0C;
+    static final int CARD = 0xF217191F;
     static final int HAIRLINE = 0x1FFFFFFF;
 
     private Orion() {}
@@ -64,40 +64,49 @@ final class Orion {
         return g;
     }
 
+    /** The smooth press-and-bounce of the glass controls; clicks and focus keep working as before. */
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    static void bounce(View v) {
+        v.setOnTouchListener((view, e) -> {
+            int a = e.getActionMasked();
+            if (a == MotionEvent.ACTION_DOWN && view.isEnabled())
+                view.animate().scaleX(0.93f).scaleY(0.93f).setDuration(90).setInterpolator(null).start();
+            else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL)
+                GamepadFocus.scale(view, view.isFocused() ? 1.05f : 1f);
+            return false;
+        });
+    }
+
     static void press(View v, int fill, int stroke, float radiusDp) {
+        bounce(v);
         Context c = v.getContext();
         GradientDrawable shape = pill(fill, stroke, radiusDp, c);
         GradientDrawable mask = pill(Color.WHITE, 0, radiusDp, c);
         v.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), shape, mask));
     }
 
-    /** Black, with the faint stars of Orion's night sky behind the screens. */
+    /** The library's look behind the other screens: the selected game's art, dimmed, under a gradient. */
     static View backdrop(Context c) {
-        return new View(c) {
-            private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-            private float[] xs, ys, rs;
-            @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
-                Random r = new Random(7);
-                int n = 90;
-                xs = new float[n]; ys = new float[n]; rs = new float[n];
-                for (int i = 0; i < n; i++) {
-                    xs[i] = r.nextFloat() * w; ys[i] = r.nextFloat() * h;
-                    rs[i] = (0.4f + r.nextFloat() * 1.1f) * getResources().getDisplayMetrics().density;
-                }
-            }
-            @Override protected void onDraw(Canvas canvas) {
-                canvas.drawColor(NIGHT);
-                p.setShader(new RadialGradient(getWidth() * 0.82f, 0f, Math.max(getWidth(), getHeight()) * 0.75f,
-                        new int[]{0x2EFFAD66, 0x00FFAD66}, null, Shader.TileMode.CLAMP));
-                canvas.drawRect(0, 0, getWidth(), getHeight(), p);
-                p.setShader(null);
-                if (xs == null) return;
-                for (int i = 0; i < xs.length; i++) {
-                    p.setColor(Color.argb(40 + (i * 37) % 120, 255, 255, 255));
-                    canvas.drawCircle(xs[i], ys[i], rs[i], p);
-                }
-            }
-        };
+        FrameLayout f = new FrameLayout(c);
+        f.setBackgroundColor(0xFF0B0C0F);
+        String game = Launcher.selected(c);
+        java.io.File cover = new java.io.File(c.getExternalFilesDir(null), "covers/" + game + ".jpg");
+        android.graphics.Bitmap art = cover.isFile() ? android.graphics.BitmapFactory.decodeFile(cover.getPath())
+                : game.equals("re3") ? android.graphics.BitmapFactory.decodeResource(c.getResources(), R.drawable.cover_re3) : null;
+        if (art != null) {
+            android.widget.ImageView image = new android.widget.ImageView(c);
+            image.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            image.setImageBitmap(art);
+            image.setAlpha(0.45f);
+            if (android.os.Build.VERSION.SDK_INT >= 31)
+                image.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(18f, 18f, Shader.TileMode.CLAMP));
+            f.addView(image, new FrameLayout.LayoutParams(-1, -1));
+        }
+        View shade = new View(c);
+        shade.setBackground(new GradientDrawable(GradientDrawable.Orientation.BL_TR,
+                new int[] { 0xF20B0C0F, 0xAA0B0C0F, 0x553A6FD8 }));
+        f.addView(shade, new FrameLayout.LayoutParams(-1, -1));
+        return f;
     }
 
     /** A titled group of rows on a card, as Orion's SettingsGroup. */
@@ -105,7 +114,7 @@ final class Orion {
         LinearLayout g = new LinearLayout(c);
         g.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable glass = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{0x2BFFFFFF, 0x12FFFFFF, 0x1AFFAD66});
+                new int[]{0x30FFFFFF, 0x14FFFFFF, 0x1A4C8DFF});
         glass.setCornerRadius(dp(c, 22));
         glass.setStroke(Math.max(1, dp(c, 1)), 0x38FFFFFF);
         g.setBackground(glass);
