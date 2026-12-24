@@ -41,13 +41,14 @@ public class Launcher extends Activity {
     static final String PREF_RES = "res_mode";     // 540 | 720 | 900 | native
     static final String PREF_PRESET = "gfx_preset"; // low | balanced | high
     static final String PREF_FPS = "fps_cap";      // 30 | 60
+    static final String PREF_FRAMEGEN = "framegen"; // 0 = off, 2..4 = multiplier
     static final String PREF_TOUCH = "touch_mode"; // auto | on | off
     static final String PREF_PERF = "perf_mode";   // boolean
 
     private TextView status, helpView;
     private ProgressBar bar;
     private TextView play, cancelBtn;
-    private TextView presetBtn, resBtn, fpsBtn, touchBtn, drvBtn, importDrvBtn, removeDrvBtn, clearJitBtn, copyLogBtn, exportLogBtn;
+    private TextView presetBtn, resBtn, fpsBtn, fgBtn, touchBtn, drvBtn, importDrvBtn, removeDrvBtn, clearJitBtn, copyLogBtn, exportLogBtn;
     private android.os.ParcelFileDescriptor packFd;
     private GameImporter importer;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -282,6 +283,8 @@ public class Launcher extends Activity {
 
         int fps = p.getInt(PREF_FPS, defaultFps());
         fpsBtn.setText(getString(R.string.setting_fps, fpsLabel(fps)));
+        int fg = p.getInt(PREF_FRAMEGEN, 0);
+        fgBtn.setText("Frame generation: " + (fg < 2 ? "Off" : fg + "x"));
 
         String touch = p.getString(PREF_TOUCH, "auto");
         int tStr = R.string.touch_auto;
@@ -544,6 +547,12 @@ public class Launcher extends Activity {
             int next = cur == 30 ? 60 : cur == 60 ? 90 : cur == 90 ? 120 : cur == 120 ? 0 : 30;
             // the launcher's choice wins over what was set from the in-game menu last time
             p.edit().putInt(PREF_FPS, next).remove(Re2Activity.PREF_LIVE_FPS).apply();
+            updateSettingButtons();
+        });
+        fgBtn = settingRow(gfx, () -> {
+            SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
+            int cur = p.getInt(PREF_FRAMEGEN, 0);
+            p.edit().putInt(PREF_FRAMEGEN, cur < 2 ? 2 : cur < 4 ? cur + 1 : 0).apply();
             updateSettingButtons();
         });
         perfRow = Orion.row(this, getString(R.string.perf_mode), getString(R.string.perf_mode_sub),
