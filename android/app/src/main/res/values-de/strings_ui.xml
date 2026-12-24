@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_games">Spiele</string>
+    <string name="nav_downloads">Downloads</string>
+    <string name="nav_settings">Einstellungen</string>
+    <string name="view_grid">Raster</string>
+    <string name="view_list">Liste</string>
+    <string name="filter_all">Alle</string>
+    <string name="filter_installed">Installiert</string>
+    <string name="filter_missing">Nicht hinzugefügt</string>
+    <string name="sort_default">Standard</string>
+    <string name="sort_name">Name</string>
+    <string name="sort_recent">Zuletzt gespielt</string>
+    <string name="library_empty">Kein Spiel in dieser Liste.</string>
+    <string name="hero_continue">Weiterspielen</string>
+    <string name="hero_details">Details</string>
+    <string name="menu_settings">Spieleinstellungen</string>
+    <string name="menu_cover">Cover wählen</string>
+    <string name="menu_cover_reset">Eigenes Cover entfernen</string>
+    <string name="menu_export_save">Spielstand exportieren</string>
+    <string name="save_export_desc">Schreibt die Spielstände in eine .zip</string>
+    <string name="save_none">noch kein Spielstand vorhanden</string>
+    <string name="save_exported">%1$d Spielstanddateien exportiert</string>
+    <string name="save_export_failed">Export fehlgeschlagen: %1$s</string>
+    <string name="downloads_sub">Spieldateien und Treiber hinzufügen</string>
+    <string name="downloads_games">Spieldateien</string>
+    <string name="downloads_driver">Treiber laden (GitHub)</string>
+    <string name="downloads_driver_desc">Turnip und andere Vulkan-Treiber</string>
+    <string name="downloads_last">Letzter Import</string>
+    <string name="set_appearance">Darstellung</string>
+    <string name="set_theme">Design</string>
+    <string name="theme_dark">Dunkel</string>
+    <string name="theme_black">Schwarz</string>
+    <string name="theme_light">Hell</string>
+    <string name="theme_system">System</string>
+    <string name="set_accent">Akzentfarbe</string>
+    <string name="set_rotation">Bildschirmdrehung</string>
+    <string name="rot_portrait">Hochformat</string>
+    <string name="rot_landscape">Querformat</string>
+    <string name="set_fixed_nav">Feste Navigationsleiste</string>
+    <string name="set_snow">Schneefall</string>
+    <string name="set_library">Bibliothek</string>
+    <string name="set_small_covers">Kleine Cover</string>
+    <string name="set_trailer_net">Trailer und Cover laden</string>
+    <string name="net_any">Jedes Netz</string>
+    <string name="set_trailer_sound">Trailerton</string>
+    <string name="set_components">Komponenten</string>
+    <string name="set_vulkan">Vulkan-Treiber</string>
+    <string name="set_vulkan_desc">Treiber wählen, importieren oder entfernen</string>
+    <string name="set_controls">Touch und Gyro</string>
+    <string name="set_controls_desc">Touchpad, Tastenlayout, Gyro-Zielen</string>
+    <string name="set_language">Sprache</string>
+    <string name="set_update">Nach Updates suchen</string>
+    <string name="set_logs">Protokolle und Cache</string>
+    <string name="set_logs_desc">Protokoll kopieren/exportieren, Cache leeren</string>
+    <string name="set_licences">LSFG-Engine: GPL-3.0 · DXVK dxbc: zlib</string>
+    <string name="own_settings">Eigene Einstellungen für dieses Spiel</string>
+    <string name="own_settings_desc">Aus: das Spiel nutzt die gemeinsamen Einstellungen</string>
+    <string name="setting_upscale">Hochskalierung (FSR): %1$s</string>
+    <string name="setting_cpus">CPU-Kerne: %1$s</string>
+    <string name="setting_gyro">Gyro-Zielen: %1$s</string>
+    <string name="setting_gyro_sens">Gyro-Empfindlichkeit: %1$d</string>
+    <string name="fg_title">Zwischenbilder</string>
+    <string name="fg_settings_desc">Engine, Faktor und Qualität</string>
+    <string name="fg_engine">Engine: %1$s</string>
+    <string name="fg_multiplier">Faktor: %1$s</string>
+    <string name="fg_flow">Bewegungsdetail: %1$d %%</string>
+    <string name="fg_flow_title">Bewegungsdetail</string>
+    <string name="fg_light">Leistungsmodell: %1$s</string>
+    <string name="fg_light_title">Leistungsmodell</string>
+    <string name="fg_light_desc">Schneller, etwas ungenauer</string>
+    <string name="fg_frames">Bilder je Spielbild</string>
+    <string name="fg_dll_desc">Aus Ihrer eigenen Kopie von Lossless Scaling</string>
+    <string name="fg_dll_ready">Hinzugefügt</string>
+    <string name="fg_dll_pick">Datei wählen</string>
+    <string name="fg_dll_row_ready">Lossless.dll: vorhanden (zum Ersetzen tippen)</string>
+    <string name="fg_dll_row_pick">Lossless.dll wählen</string>
+    <string name="fg_dll_remove">Lossless.dll entfernen</string>
+    <string name="fg_not_dll">Das ist keine Lossless.dll</string>
+    <string name="fg_need_dll">LSFG braucht Lossless.dll. Ohne sie nutzt das Spiel win-fg.</string>
+    <string name="fg_note">Zwischenbilder erhöhen die Eingabeverzögerung. Das Limit mal Faktor sollte zur Bildwiederholrate passen, z. B. 30 FPS × 2 bei 60 Hz.</string>
+    <string name="fg_note_winfg">win-fg startet mit dem Spiel. Für Änderungen im Spiel LSFG wählen.</string>
+    <string name="fg_state">Status</string>
+    <string-array name="accent_names">
+        <item>Violett</item>
+        <item>Blau</item>
+        <item>Türkis</item>
+        <item>Grün</item>
+        <item>Bernstein</item>
+        <item>Koralle</item>
+        <item>Mono</item>
+        <item>Telefonfarbe</item>
+    </string-array>
+    <string-array name="upscale_names">
+        <item>Nach Voreinstellung</item>
+        <item>Aus</item>
+        <item>Ultraqualität</item>
+        <item>Qualität</item>
+        <item>Ausgewogen</item>
+        <item>Leistung</item>
+    </string-array>
+</resources>
