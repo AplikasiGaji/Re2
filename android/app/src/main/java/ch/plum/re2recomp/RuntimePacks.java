@@ -1,0 +1,58 @@
+package ch.plum.re2recomp;
+
+import java.io.*;
+import java.util.*;
+import java.util.zip.*;
+
+/** Per-game custom DXVK / vkd3d-proton libraries (Android arm64 .so). Stored only; no engine loads them yet. */
+final class RuntimePacks {
+    static final List<String> KINDS = Arrays.asList("dxvk", "vkd3d");
+
+    private static File dir(File user, String kind) { return new File(user, "runtime/" + kind); }
+
+    static int count(File user, String kind) {
+        String[] f = dir(user, kind).list();
+        return f == null ? 0 : f.length;
+    }
+
+    static void remove(File user, String kind) {
+        File[] f = dir(user, kind).listFiles();
+        if (f != null) for (File x : f) x.delete();
+    }
+
+    /** Unpacks into a temp folder first, so a bad zip leaves the old pack in place. */
+    static int install(InputStream in, File user, String kind) throws IOException {
+        File to = dir(user, kind), tmp = new File(to.getPath() + ".tmp");
+        tmp.mkdirs();
+        File[] old = tmp.listFiles();
+        if (old != null) for (File x : old) x.delete();
+        ZipInputStream zip = new ZipInputStream(in);
+        byte[] buf = new byte[65536];
+        long total = 0;
+        for (ZipEntry e; (e = zip.getNextEntry()) != null; ) {
+            String name = new File(e.getName()).getName();   // drops any path: no zip slip
+            if (e.isDirectory() || !name.endsWith(".so")) continue;
+            File out = new File(tmp, name);
+            try (OutputStream os = new FileOutputStream(out)) {
+                for (int n; (n = zip.read(buf)) > 0; ) {
+                    if ((total += n) > 256L << 20) throw new IOException("zip terlalu besar");
+                    os.write(buf, 0, n);
+                }
+            }
+            if (!arm64(out)) throw new IOException(name + " bukan library arm64");
+        }
+        String[] got = tmp.list();
+        if (got == null || got.length == 0) throw new IOException("tidak ada file .so (DLL Windows tidak didukung)");
+        remove(user, kind);
+        to.delete();
+        if (!tmp.renameTo(to)) throw new IOException("gagal menyimpan");
+        return got.length;
+    }
+
+    private static boolean arm64(File f) throws IOException {
+        byte[] h = new byte[20];
+        try (DataInputStream d = new DataInputStream(new FileInputStream(f))) { d.readFully(h); }
+        catch (EOFException e) { return false; }
+        return h[0] == 0x7f && h[1] == 'E' && h[2] == 'L' && h[3] == 'F' && h[4] == 2 && (h[18] & 255) == 183;
+    }
+}

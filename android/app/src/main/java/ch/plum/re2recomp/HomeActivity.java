@@ -901,7 +901,7 @@ public class HomeActivity extends Activity {
         Intent b = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
         if (b != null) battery.setText("🔋 " + b.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) * 100
                 / Math.max(1, b.getIntExtra(BatteryManager.EXTRA_SCALE, 100)) + "%");
-        for (java.io.File b : Launcher.allImportDirs(this)) new java.io.File(b, "re4").mkdirs();
+        for (java.io.File base : Launcher.allImportDirs(this)) new java.io.File(base, "re4").mkdirs();
         refresh();
         if (waitingForAccess && canRead()) { waitingForAccess = false; scan(); }
     }
