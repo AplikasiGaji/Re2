@@ -25,6 +25,7 @@ endif()
 
 file(GLOB RT_SOURCES CONFIGURE_DEPENDS ${ROOT}/runtime/src/*.c)
 add_library(main SHARED ${CMAKE_CURRENT_SOURCE_DIR}/android_main.c ${CMAKE_CURRENT_SOURCE_DIR}/vk_driver.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/lsfg_present.cpp
     ${RT_SOURCES} ${ROOT}/runtime/include/eh64.c ${ROOT}/gfx/hp_d3d11.cpp)
 target_include_directories(main PRIVATE ${ROOT}/runtime/include ${ROOT}/runtime/src ${ROOT}/third_party/stb)
 if(W64_LAZY_JIT)
@@ -58,3 +59,15 @@ endif()
 # Frame generation: loader shim for libwin_fg.so (tools/build_winfg.sh)
 add_library(VkLayer_winfg SHARED ${CMAKE_CURRENT_SOURCE_DIR}/winfg_layer.c)
 target_link_libraries(VkLayer_winfg PRIVATE log dl)
+
+# LSFG frame generation (GPL-3.0, from Machlator) and DXVK's DXBC -> SPIR-V translator (zlib) for the shaders of the
+# player's own Lossless.dll. A library of its own: lsfg_present.cpp opens it with dlopen.
+set(LSFG ${CMAKE_CURRENT_SOURCE_DIR}/lsfg)
+set(DXBC ${CMAKE_CURRENT_SOURCE_DIR}/dxbc)
+file(GLOB LSFG_SOURCES CONFIGURE_DEPENDS ${LSFG}/*.cpp ${DXBC}/src/dxbc/*.cpp ${DXBC}/src/spirv/*.cpp ${DXBC}/src/util/*.cpp)
+add_library(re2_lsfg SHARED ${LSFG_SOURCES})
+set_target_properties(re2_lsfg PROPERTIES CXX_STANDARD 17)
+target_include_directories(re2_lsfg PRIVATE ${LSFG} ${DXBC}/include/dxbc ${DXBC}/include/spirv ${DXBC}/include/util ${DXBC}/include/dxvk)
+target_compile_options(re2_lsfg PRIVATE -O2 -fexceptions -frtti -fvisibility=hidden -w -DNDEBUG -DVK_NO_PROTOTYPES=1
+    -DVK_USE_PLATFORM_ANDROID_KHR -include ${LSFG}/lsfg_log_redirect.h)
+target_link_libraries(re2_lsfg PRIVATE log)

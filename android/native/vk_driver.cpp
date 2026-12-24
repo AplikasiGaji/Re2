@@ -23,6 +23,8 @@
 #include <adrenotools/driver.h>
 #endif
 
+#include "lsfg_present.h"
+
 extern "C" void dxvkAndroidSetInstanceProcAddr(void* entry);
 
 static char g_vk_summary[256] = "Vulkan driver: System (default)";
@@ -57,6 +59,12 @@ static VKAPI_ATTR PFN_vkVoidFunction VKAPI_CALL fgGetInstanceProcAddr(VkInstance
 
 static void installFrameGen() {
     unsetenv("W64_FRAMEGEN_ACTIVE");
+    /* LSFG (the player's Lossless.dll) and win-fg are alternatives: W64_FG_ENGINE picks one */
+    const char* engine = std::getenv("W64_FG_ENGINE");
+    if (engine && std::strcmp(engine, "lsfg") == 0) {
+        dxvkAndroidSetInstanceProcAddr(reinterpret_cast<void*>(re2LsfgInstall(g_nextGipa)));
+        return;
+    }
     const char* mult = std::getenv("W64_FRAMEGEN");
     if (!mult || std::atoi(mult) < 2) return;
     setenv("WIN_FG_MULT", mult, 1);
