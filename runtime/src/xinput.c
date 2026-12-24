@@ -4,6 +4,7 @@
  * Unity's input system uses XInput when Windows.Gaming.Input is not there.
  */
 #include "w64.h"
+#include "game_id.h"
 #include <pthread.h>
 
 typedef struct {
@@ -52,6 +53,10 @@ void w64_xinput_set(int idx, int connected, uint16_t buttons, uint8_t lt, uint8_
     int newly_connected = (!p->connected && connected);
     p->connected = connected; p->buttons = buttons; p->lt = lt; p->rt = rt;
     p->lx = lx; p->ly = ly; p->rx = rx; p->ry = ry;
+#ifdef W64_GAME_RE7
+    /* RE7: hold L3 + R3 on the first pad to fast-forward (cutscenes). */
+    if (idx == 0) w64_game_speed(connected && (buttons & 0xC0) == 0xC0 ? 4u : 1u);
+#endif
     pthread_mutex_unlock(&g_mu);
     if (newly_connected) {
         extern void w64_user32_post_input(uint32_t msg, uint64_t wp, uint64_t lp);

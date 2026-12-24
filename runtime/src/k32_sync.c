@@ -1466,7 +1466,7 @@ static void CloseThreadpoolTimer_(CPU *c)
     pthread_mutex_lock(&t->m); t->closing = 1; t->armed = 0; pthread_cond_broadcast(&t->cv); pthread_mutex_unlock(&t->m);
     RETV();                                               /* the thread exits on its own; t is leaked */
 }
-static void GetTickCount64_(CPU *c) { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); RET((uint64_t)ts.tv_sec * 1000 + (uint64_t)ts.tv_nsec / 1000000); }
+static void GetTickCount64_(CPU *c) { RET(w64_game_ns() / 1000000ull); }
 static void GetCurrentProcessorNumber_(CPU *c) { int n = sched_getcpu(); RET(n < 0 ? 0 : (uint32_t)n); }
 static void FlushProcessWriteBuffers_(CPU *c) { __atomic_thread_fence(__ATOMIC_SEQ_CST); RETV(); }
 static void GetCurrentPackageId_(CPU *c) { RET(15700); }            /* APPMODEL_ERROR_NO_PACKAGE */
@@ -2022,13 +2022,13 @@ static uint64_t filetime_now(void)
 uint64_t w64_qpc(void)
 {
     static uint64_t t0;
-    uint64_t n = w64_now_ns();
+    uint64_t n = w64_game_ns();
     if (!t0) t0 = n;
     return (n - t0) / 100 + 36000000000ull;
 }
 static void QueryPerformanceCounter_(CPU *c) { wr64(A(0), w64_qpc()); RET(1); }
 static void QueryPerformanceFrequency_(CPU *c) { wr64(A(0), 10000000ull); RET(1); }
-static void GetTickCount_(CPU *c) { RET((uint32_t)(w64_now_ns() / 1000000ull)); }
+static void GetTickCount_(CPU *c) { RET((uint32_t)(w64_game_ns() / 1000000ull)); }
 static void GetSystemTimeAsFileTime_(CPU *c) { wr64(A(0), filetime_now()); RETV(); }
 
 static void ft_to_st(uint64_t ft, uint64_t st)

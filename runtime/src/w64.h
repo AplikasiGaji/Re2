@@ -146,6 +146,8 @@ uint32_t w64_get_last_error(void);
 
 /* time */
 uint64_t w64_now_ns(void);
+uint64_t w64_game_ns(void);
+void w64_game_speed(unsigned speed);
 
 /* the TEB of the calling thread */
 extern __thread uint8_t *w64_teb;

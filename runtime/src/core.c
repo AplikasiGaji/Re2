@@ -184,6 +184,38 @@ uint64_t w64_now_ns(void)
     return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
 }
 
+/* The clock the game reads. Fast-forward (cutscene skip without REFramework) runs it faster than real time;
+ * waits and timeouts inside the runtime stay on w64_now_ns(). Continuous and monotonic across speed changes. */
+static pthread_mutex_t g_clock_mu = PTHREAD_MUTEX_INITIALIZER;
+static uint64_t g_clock_real, g_clock_game;
+static unsigned g_clock_speed = 1;
+
+static uint64_t game_ns_locked(uint64_t now)
+{
+    if (!g_clock_real) g_clock_real = g_clock_game = now;
+    return g_clock_game + (now - g_clock_real) * g_clock_speed;
+}
+
+uint64_t w64_game_ns(void)
+{
+    pthread_mutex_lock(&g_clock_mu);
+    uint64_t t = game_ns_locked(w64_now_ns());
+    pthread_mutex_unlock(&g_clock_mu);
+    return t;
+}
+
+void w64_game_speed(unsigned speed)
+{
+    pthread_mutex_lock(&g_clock_mu);
+    if (speed && speed != g_clock_speed) {
+        uint64_t now = w64_now_ns();
+        g_clock_game = game_ns_locked(now);
+        g_clock_real = now;
+        g_clock_speed = speed;
+    }
+    pthread_mutex_unlock(&g_clock_mu);
+}
+
 /* ------------------------------------------------------------------ registry */
 #define REG_MAX 4096
 static const w64_export_t *g_reg[REG_MAX];
