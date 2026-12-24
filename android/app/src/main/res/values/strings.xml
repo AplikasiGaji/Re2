@@ -180,4 +180,6 @@
     <string name="hub_import_save">Import save data</string>
     <string name="hub_import_save_desc">.bin or .zip file</string>
     <string name="hub_save_folder">Save folder</string>
+    <string name="deadzone_left">Left stick dead zone: %1$d%%</string>
+    <string name="deadzone_right">Right stick dead zone: %1$d%%</string>
 </resources>
