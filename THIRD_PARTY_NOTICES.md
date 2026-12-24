@@ -51,3 +51,9 @@ Building the Android APK fetches and links the following open-source third-party
 
 ## Game Trademarks & Copyright
 *Resident Evil*, *Resident Evil 2*, *Biohazard*, and *RE Engine* are trademarks or registered trademarks of Capcom Co., Ltd. This is an independent, unofficial open-source compatibility project and is not affiliated with or endorsed by Capcom Co., Ltd. You must own a legal PC copy of the game (Steam DX11 non-RT branch) to supply the game files.
+
+## 7-Zip-JBinding-4Android
+
+Reads ZIP and RAR data packs. https://github.com/omicronapps/7-Zip-JBinding-4Android
+7-Zip and 7-Zip-JBinding are LGPL-2.1 or later; the RAR code carries the unRAR restriction
+(it must not be used to recreate the RAR compression algorithm).

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- New GameHub-style library screen with the game trailers; settings in the same glass style.
+- Files imported from Download are deleted after they are verified.
+- Add games by scanning Download and the app folder, choosing a folder, or a ZIP/RAR/RAR5 pack; import DLC files.
+
+## Unreleased
+
 - Mods install like Fluffy Mod Manager: PAK entry invalidation for loose files, PAK mods as numbered patches, full restore.
 - Archives with several variants list each one; ray-tracing (`natives/STM`) mods are rejected.
 - DLC is reported installed only when its files are present; the import checks copied files and lists DLC.
