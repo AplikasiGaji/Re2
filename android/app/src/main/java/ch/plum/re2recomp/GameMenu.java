@@ -208,6 +208,8 @@ final class GameMenu extends FrameLayout {
         next.addView(fl);
         next.addView(Orion.segmented(c, new String[]{c.getString(R.string.o_off), "2×", "3×", "4×"}, fg < 2 ? 0 : fg - 1,
                 i -> prefs.edit().putInt(Launcher.PREF_FRAMEGEN, i == 0 ? 0 : i + 1).apply()), withMargin(c, 8, 0, 8, 8));
+        next.addView(Orion.segmented(c, new String[]{"win-fg", "LSFG (belum aktif)"}, prefs.getInt("fg_engine", 0),
+                i -> prefs.edit().putInt("fg_engine", i).apply()), withMargin(c, 8, 0, 8, 8));
         add(next, 10);
     }
 

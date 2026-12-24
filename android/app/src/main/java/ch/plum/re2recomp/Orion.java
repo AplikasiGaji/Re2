@@ -112,7 +112,7 @@ final class Orion {
         v.setOnTouchListener((view, e) -> {
             int a = e.getActionMasked();
             if (a == MotionEvent.ACTION_DOWN && view.isEnabled())
-                view.animate().scaleX(0.93f).scaleY(0.93f).setDuration(90).setInterpolator(null).start();
+                view.animate().scaleX(0.96f).scaleY(0.96f).setDuration(110).setInterpolator(EASE).start();
             else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL)
                 GamepadFocus.scale(view, view.isFocused() ? 1.05f : 1f);
             return false;
@@ -151,12 +151,31 @@ final class Orion {
         return f;
     }
 
+    static final android.view.animation.Interpolator EASE = new android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f);
+
+    /** Masuk halus saat pertama tampil: memudar sambil naik. */
+    static void enter(View v) {
+        v.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View view) {
+                view.removeOnAttachStateChangeListener(this);
+                view.setAlpha(0f);
+                view.setTranslationY(dp(view.getContext(), 14));
+                view.animate().alpha(1f).translationY(0f).setDuration(280).setInterpolator(EASE).start();
+            }
+            @Override public void onViewDetachedFromWindow(View view) {}
+        });
+    }
+
     /** A titled group of rows on a card, as Orion's SettingsGroup. */
     static LinearLayout group(Context c, CharSequence title) {
         LinearLayout g = new LinearLayout(c);
         g.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable glass = pill(CARD, HAIRLINE, 16, c);
+        GradientDrawable glass = new GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                new int[] { 0xD92A2F3A, 0xC7191C22, 0xCC15171D });
+        glass.setCornerRadius(dp(c, 18));
+        glass.setStroke(Math.max(1, dp(c, 1)), 0x33FFFFFF);
         g.setBackground(glass);
+        enter(g);
         g.setPadding(dp(c, 4), dp(c, 4), dp(c, 4), dp(c, 4));
         if (title != null) {
             TextView t = text(c, title.toString().toUpperCase(), 11, INK_FAINT, true);

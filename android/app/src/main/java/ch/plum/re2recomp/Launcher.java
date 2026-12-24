@@ -49,12 +49,11 @@ public class Launcher extends Activity {
     private ProgressBar bar;
     private TextView play, cancelBtn;
     private static final int REQ_LOSSLESS = 7411;
-    private android.widget.Button lsfgButton;
+    private TextView lsfgButton;
 
     private void choiceRow(LinearLayout parent, String key, String title, String... names) {
         SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
-        android.widget.Button b = new android.widget.Button(this);
-        b.setAllCaps(false);
+        TextView b = Orion.button(this, "", false, null);
         b.setText(title + ": " + names[p.getInt(key, 0) % names.length]);
         b.setOnClickListener(v -> {
             int next = (p.getInt(key, 0) + 1) % names.length;
@@ -91,8 +90,7 @@ public class Launcher extends Activity {
     /** Gamepad: ketuk untuk memutar 0..30%. */
     private void deadzoneRow(LinearLayout parent, String key, int title) {
         SharedPreferences p = getSharedPreferences(PREFS, MODE_PRIVATE);
-        final android.widget.Button b = new android.widget.Button(this);
-        b.setAllCaps(false);
+        final TextView b = Orion.button(this, "", false, null);
         b.setText(getString(title, p.getInt(key, 0)));
         b.setOnClickListener(v -> {
             int next = (p.getInt(key, 0) + 5) % 35;
@@ -618,10 +616,8 @@ public class Launcher extends Activity {
             perfRow.set(on ? "On" : "Off");
         });
         gfx.addView(perfRow.view);
-        choiceRow(gfx, "pad_icons", "Ikon gamepad", "Xbox", "PlayStation", "Nintendo");
         choiceRow(gfx, "fg_engine", "Mesin frame generation", "win-fg", "LSFG (belum aktif, memakai win-fg)");
-        android.widget.Button dll = new android.widget.Button(this);
-        dll.setAllCaps(false);
+        TextView dll = Orion.button(this, "", false, null);
         dll.setText(new java.io.File(getFilesDir(), "Lossless.dll").exists() ? "Lossless.dll: sudah diimpor" : "Impor Lossless.dll");
         dll.setOnClickListener(v -> {
             lsfgButton = dll;
@@ -629,8 +625,6 @@ public class Launcher extends Activity {
                     .addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), REQ_LOSSLESS);
         });
         gfx.addView(dll);
-        deadzoneRow(gfx, "deadzone_l", R.string.deadzone_left);
-        deadzoneRow(gfx, "deadzone_r", R.string.deadzone_right);
 
         LinearLayout vk = Orion.group(this, getString(R.string.o_group_driver));
         drvBtn = settingRow(vk, this::cycleDriver);
@@ -745,6 +739,9 @@ public class Launcher extends Activity {
         top.addView(Orion.text(this, "RE " + selected(this).substring(2), 14, Orion.INK_SOFT, true));
         page.addView(top);
 
+        choiceRow(ctl, "pad_icons", "Ikon gamepad", "Xbox", "PlayStation", "Nintendo");
+        deadzoneRow(ctl, "deadzone_l", R.string.deadzone_left);
+        deadzoneRow(ctl, "deadzone_r", R.string.deadzone_right);
         LinearLayout[] panels = { gfx, vk, ctl, saveGroup, tools, look, about };
         String[] names = { getString(R.string.o_group_graphics), getString(R.string.o_group_driver),
                 getString(R.string.o_group_controls), getString(R.string.hub_cat_save),
