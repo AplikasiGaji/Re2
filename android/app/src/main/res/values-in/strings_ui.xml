@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_games">Game</string>
+    <string name="nav_downloads">Unduhan</string>
+    <string name="nav_settings">Pengaturan</string>
+    <string name="view_grid">Grid</string>
+    <string name="view_list">Daftar</string>
+    <string name="filter_all">Semua</string>
+    <string name="filter_installed">Terpasang</string>
+    <string name="filter_missing">Belum ditambah</string>
+    <string name="sort_default">Bawaan</string>
+    <string name="sort_name">Nama</string>
+    <string name="sort_recent">Terakhir dimainkan</string>
+    <string name="library_empty">Tidak ada game di daftar ini.</string>
+    <string name="hero_continue">Lanjutkan</string>
+    <string name="hero_details">Detail</string>
+    <string name="menu_settings">Pengaturan game</string>
+    <string name="menu_cover">Pilih sampul</string>
+    <string name="menu_cover_reset">Hapus sampul sendiri</string>
+    <string name="menu_export_save">Ekspor save</string>
+    <string name="save_export_desc">Menyimpan save ke file .zip</string>
+    <string name="save_none">belum ada save</string>
+    <string name="save_exported">%1$d file save diekspor</string>
+    <string name="save_export_failed">Ekspor gagal: %1$s</string>
+    <string name="downloads_sub">Tambahkan file game dan driver</string>
+    <string name="downloads_games">File game</string>
+    <string name="downloads_driver">Unduh driver (GitHub)</string>
+    <string name="downloads_driver_desc">Turnip dan driver Vulkan lain</string>
+    <string name="downloads_last">Impor terakhir</string>
+    <string name="set_appearance">Tampilan</string>
+    <string name="set_theme">Tema</string>
+    <string name="theme_dark">Gelap</string>
+    <string name="theme_black">Hitam</string>
+    <string name="theme_light">Terang</string>
+    <string name="theme_system">Sistem</string>
+    <string name="set_accent">Warna aksen</string>
+    <string name="set_rotation">Rotasi layar</string>
+    <string name="rot_portrait">Potret</string>
+    <string name="rot_landscape">Lanskap</string>
+    <string name="set_fixed_nav">Bilah navigasi tetap</string>
+    <string name="set_snow">Hujan salju</string>
+    <string name="set_library">Pustaka</string>
+    <string name="set_small_covers">Sampul kecil</string>
+    <string name="set_trailer_net">Muat trailer dan sampul</string>
+    <string name="net_any">Semua jaringan</string>
+    <string name="set_trailer_sound">Suara trailer</string>
+    <string name="set_components">Komponen</string>
+    <string name="set_vulkan">Driver Vulkan</string>
+    <string name="set_vulkan_desc">Pilih, impor, atau hapus driver</string>
+    <string name="set_controls">Sentuh dan gyro</string>
+    <string name="set_controls_desc">Tombol sentuh, tata letak, bidik gyro</string>
+    <string name="set_language">Bahasa</string>
+    <string name="set_update">Cek pembaruan</string>
+    <string name="set_logs">Log dan cache</string>
+    <string name="set_logs_desc">Salin atau ekspor log, hapus cache</string>
+    <string name="set_licences">Mesin LSFG: GPL-3.0 · DXVK dxbc: zlib</string>
+    <string name="own_settings">Pengaturan khusus game ini</string>
+    <string name="own_settings_desc">Mati: game ikut pengaturan bersama</string>
+    <string name="setting_upscale">Upscaling (FSR): %1$s</string>
+    <string name="setting_cpus">Core CPU: %1$s</string>
+    <string name="setting_gyro">Bidik gyro: %1$s</string>
+    <string name="setting_gyro_sens">Sensitivitas gyro: %1$d</string>
+    <string name="fg_title">Frame generation</string>
+    <string name="fg_settings_desc">Mesin, pengali, dan kualitas</string>
+    <string name="fg_engine">Mesin: %1$s</string>
+    <string name="fg_multiplier">Pengali: %1$s</string>
+    <string name="fg_flow">Detail gerak: %1$d %%</string>
+    <string name="fg_flow_title">Detail gerak</string>
+    <string name="fg_light">Model performa: %1$s</string>
+    <string name="fg_light_title">Model performa</string>
+    <string name="fg_light_desc">Lebih ringan, sedikit kurang akurat</string>
+    <string name="fg_frames">Frame tampil per frame game</string>
+    <string name="fg_dll_desc">Dari Lossless Scaling milikmu sendiri</string>
+    <string name="fg_dll_ready">Sudah ada</string>
+    <string name="fg_dll_pick">Pilih file</string>
+    <string name="fg_dll_row_ready">Lossless.dll: sudah ada (ketuk untuk ganti)</string>
+    <string name="fg_dll_row_pick">Pilih Lossless.dll</string>
+    <string name="fg_dll_remove">Hapus Lossless.dll</string>
+    <string name="fg_not_dll">File ini bukan Lossless.dll</string>
+    <string name="fg_need_dll">LSFG butuh Lossless.dll. Tanpa itu game memakai win-fg.</string>
+    <string name="fg_note">Frame buatan menambah delay input. Pilih batas FPS yang jika dikali pengali pas dengan layar, misalnya 30 FPS × 2 di 60 Hz.</string>
+    <string name="fg_note_winfg">win-fg aktif saat game dimulai. Pakai LSFG untuk mengubah langsung.</string>
+    <string name="fg_state">Status</string>
+    <string-array name="accent_names">
+        <item>Ungu</item>
+        <item>Biru</item>
+        <item>Toska</item>
+        <item>Hijau</item>
+        <item>Kuning tua</item>
+        <item>Koral</item>
+        <item>Mono</item>
+        <item>Warna HP</item>
+    </string-array>
+    <string-array name="upscale_names">
+        <item>Ikut preset</item>
+        <item>Mati</item>
+        <item>Ultra quality</item>
+        <item>Quality</item>
+        <item>Balanced</item>
+        <item>Performance</item>
+    </string-array>
+</resources>
