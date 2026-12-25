@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="skip_title">Skip cutscene</string>
+    <string name="skip_now">Fast-forward now</string>
+    <string name="skip_note">Speeds up the game and its sound; voices sound higher. Turn it off when the scene ends.</string>
+    <string name="skip_button">Button on screen</string>
+    <string name="skip_button_note">▶▶ fast-forwards. ⏭ SKIP opens the game’s pause menu, where you choose Skip.</string>
+</resources>
