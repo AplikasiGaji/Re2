@@ -118,6 +118,7 @@ public class HomeActivity extends Activity {
         build();
         GamepadFocus.attach(this);
         for (int i = 0; i < IDS.length; i++) loadCover(i);
+        if (b == null) Splash.show(this);
     }
 
     @Override protected void onSaveInstanceState(Bundle b) {
