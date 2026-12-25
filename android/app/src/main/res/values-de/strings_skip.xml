@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="skip_title">Zwischensequenz überspringen</string>
+    <string name="skip_now">Jetzt vorspulen</string>
+    <string name="skip_note">Spiel und Ton werden schneller; Stimmen klingen höher. Nach der Szene ausschalten.</string>
+    <string name="skip_button">Taste auf dem Bildschirm</string>
+    <string name="skip_button_note">▶▶ spult vor. ⏭ SKIP öffnet das Pausenmenü des Spiels, dort Überspringen wählen.</string>
+</resources>
