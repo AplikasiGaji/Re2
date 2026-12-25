@@ -396,6 +396,14 @@ JNIEXPORT jlongArray JNICALL Java_ch_plum_re2recomp_Re2Activity_nativeBootStats(
     return out;
 }
 
+/* In-game panel: run the game's clock faster to get through cutscenes. */
+extern void w64_game_speed_menu(unsigned speed);
+JNIEXPORT void JNICALL Java_ch_plum_re2recomp_Re2Activity_nativeSetGameSpeed(JNIEnv *env, jclass cls, jint speed)
+{
+    (void)env; (void)cls;
+    w64_game_speed_menu((unsigned)speed);
+}
+
 extern void hp_set_fps_cap(int fps) __attribute__((weak));
 extern int hp_get_fps_cap(void) __attribute__((weak));
 extern int hp_present_stamps(uint64_t since, uint64_t *out, int max, uint64_t *total_out) __attribute__((weak));
