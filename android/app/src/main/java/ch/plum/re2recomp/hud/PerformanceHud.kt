@@ -10,7 +10,9 @@ import android.graphics.Typeface
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.WindowInsets
 import ch.plum.re2recomp.GlassPainter
 import java.text.DateFormat
@@ -19,7 +21,7 @@ import java.util.Locale
 import kotlin.math.ceil
 
 /**
- * The performance display over a running game, drawn on one canvas twice a second. It never takes touches.
+ * The performance display over a running game, drawn on one canvas twice a second. A finger drags it and a tap opens its settings, unless it is locked.
  *
  * It holds still while the numbers change: a moving number keeps the room of the widest it has been lately, and a thing
  * the phone can tell stays in its place, with a dash while there is nothing to say.
@@ -63,6 +65,58 @@ class PerformanceHud(context: Context) : View(context) {
             field = value
             invalidate()
         }
+
+    /** A locked display lets every touch through to the game. */
+    var locked = false
+
+    /** Where it was dragged to, as shares of the free room; below 0 it sits in [corner]. */
+    private var placeX = -1f
+    private var placeY = -1f
+    var onMoved: ((Float, Float) -> Unit)? = null
+    var onTap: (() -> Unit)? = null
+
+    fun moveTo(x: Float, y: Float) {
+        placeX = x
+        placeY = y
+        invalidate()
+    }
+
+    private var downX = 0f
+    private var downY = 0f
+    private var grabX = 0f
+    private var grabY = 0f
+    private var held = false
+    private var dragged = false
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                held = !locked && style != Style.OFF && covered.contains(event.x, event.y)
+                dragged = false
+                downX = event.x
+                downY = event.y
+                grabX = event.x - covered.left
+                grabY = event.y - covered.top
+            }
+            MotionEvent.ACTION_MOVE -> if (held) {
+                val slop = ViewConfiguration.get(context).scaledTouchSlop
+                if (dragged || maxOf(kotlin.math.abs(event.x - downX), kotlin.math.abs(event.y - downY)) > slop) {
+                    dragged = true
+                    moveTo(
+                        ((event.x - grabX) / (width - covered.width()).coerceAtLeast(1f)).coerceIn(0f, 1f),
+                        ((event.y - grabY) / (height - covered.height()).coerceAtLeast(1f)).coerceIn(0f, 1f),
+                    )
+                }
+            }
+            MotionEvent.ACTION_UP -> if (held) {
+                held = false
+                if (dragged) onMoved?.invoke(placeX, placeY) else onTap?.invoke()
+            }
+            MotionEvent.ACTION_CANCEL -> held = false
+        }
+        // a touch that did not start on the display goes on to the game's controls
+        return held || event.actionMasked == MotionEvent.ACTION_UP
+    }
 
     /** 0 to 1: how solid the glass behind the numbers is. */
     var backing = 0.4f
@@ -296,6 +350,8 @@ class PerformanceHud(context: Context) : View(context) {
     private fun dp(value: Float) = value * density * scale
 
     override fun onDraw(canvas: Canvas) {
+        // without the background the figures get a dark outline, so that they read on a light picture
+        if (backing <= 0f) text.setShadowLayer(dp(2.5f), 0f, 0f, 0xE6000000.toInt()) else text.clearShadowLayer()
         when (style) {
             Style.OFF -> return
             Style.FPS -> pill(canvas)
@@ -316,7 +372,11 @@ class PerformanceHud(context: Context) : View(context) {
         }
         val top = corner == Corner.TOP_LEFT || corner == Corner.TOP || corner == Corner.TOP_RIGHT
         val y = if (top) margin + (insets?.top ?: 0) else this.height - height - margin - (insets?.bottom ?: 0)
-        box.set(x, y, x + width, y + height)
+        if (placeX >= 0f && placeY >= 0f) {
+            val left = (this.width - width).coerceAtLeast(0f) * placeX
+            val above = (this.height - height).coerceAtLeast(0f) * placeY
+            box.set(left, above, left + width, above + height)
+        } else box.set(x, y, x + width, y + height)
         tell(box)
     }
 
