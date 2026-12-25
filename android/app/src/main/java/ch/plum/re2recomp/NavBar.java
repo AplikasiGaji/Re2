@@ -4,7 +4,6 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.drawable.GradientDrawable;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -18,15 +17,35 @@ final class NavBar {
 
     interface Pick { void on(int destination); }
 
-    static LinearLayout make(Context c, int selected, boolean vertical, boolean floating, Pick pick) {
-        LinearLayout bar = new LinearLayout(c);
+    static LinearLayout make(Context c, int selected, boolean vertical, boolean floating, int from, Pick pick) {
+        final float[] at0 = { from == selected ? 1f : 0f };
+        final Paint pill = new Paint(Paint.ANTI_ALIAS_FLAG);
+        LinearLayout bar = new LinearLayout(c) {
+            @Override protected void dispatchDraw(Canvas canvas) {
+                View a = getChildAt(from), b = getChildAt(selected);
+                if (a != null && b != null) {
+                    float k = at0[0], r = Orion.dp(getContext(), 22);
+                    float x = a.getLeft() + (b.getLeft() - a.getLeft()) * k;
+                    float y = a.getTop() + (b.getTop() - a.getTop()) * k;
+                    pill.setColor(Orion.ACCENT_SOFT);
+                    canvas.drawRoundRect(x, y, x + b.getWidth(), y + b.getHeight(), r, r, pill);
+                }
+                super.dispatchDraw(canvas);
+            }
+        };
+        if (from != selected) {
+            android.animation.ValueAnimator move = android.animation.ValueAnimator.ofFloat(0f, 1f);
+            move.setDuration(320);
+            move.setInterpolator(new android.view.animation.OvershootInterpolator(1.1f));
+            move.addUpdateListener(v -> { at0[0] = (float) v.getAnimatedValue(); bar.invalidate(); });
+            move.start();
+        }
         bar.setOrientation(vertical ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         bar.setGravity(Gravity.CENTER);
-        GradientDrawable bg = Orion.pill(Orion.CARD, floating ? Orion.HAIRLINE : 0, floating ? 28 : 0, c);
-        bar.setBackground(bg);
+        bar.setBackground(Orion.glass(c, floating ? 28 : 0));
         int pad = Orion.dp(c, 6);
         bar.setPadding(pad, pad, pad, pad);
-        if (floating) bar.setElevation(Orion.dp(c, 8));
+        
         int[] labels = { R.string.nav_games, R.string.nav_downloads, R.string.nav_settings };
         for (int i = 0; i < labels.length; i++) {
             final int at = i;
@@ -36,7 +55,7 @@ final class NavBar {
             item.setGravity(Gravity.CENTER);
             item.setFocusable(true);
             item.setPadding(Orion.dp(c, 4), Orion.dp(c, 6), Orion.dp(c, 4), Orion.dp(c, 6));
-            Orion.press(item, on ? Orion.ACCENT_SOFT : 0, 0, 22);
+            Orion.press(item, 0, 0, 22);
             Icon icon = new Icon(c, i, on ? Orion.AMBER : Orion.INK_SOFT);
             item.addView(icon, new LinearLayout.LayoutParams(Orion.dp(c, 22), Orion.dp(c, 22)));
             TextView t = Orion.text(c, c.getString(labels[i]), 11, on ? Orion.INK : Orion.INK_SOFT, on);

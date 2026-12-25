@@ -62,7 +62,10 @@ public class ModsActivity extends Activity {
         tool(bar, "Refresh mod list", this::refreshAsync);
         tool(bar, "Kategori / Semua", () -> { byCategory = !byCategory; render(shownMods, shownConflicts); });
         tool(bar, getString(R.string.mods_btn_back), this::finish);
-        col.addView(bar);
+        android.widget.HorizontalScrollView barScroll = new android.widget.HorizontalScrollView(this);
+        barScroll.setHorizontalScrollBarEnabled(false);
+        barScroll.addView(bar);
+        col.addView(barScroll);
         android.widget.EditText search = new android.widget.EditText(this);
         search.setHint("Cari mod / kategori");
         search.setSingleLine();
@@ -74,19 +77,37 @@ public class ModsActivity extends Activity {
             public void afterTextChanged(android.text.Editable e) { }
         });
         col.addView(search);
-        LinearLayout panes = new LinearLayout(this);
+        panes = new LinearLayout(this);
         listBox = pane(panes, 1f);
         detail = pane(panes, 1.4f);
         col.addView(panes, new LinearLayout.LayoutParams(-1, 0, 1f));
         android.widget.FrameLayout root = new android.widget.FrameLayout(this);
-        root.setBackgroundColor(Orion.NIGHT);
+        root.setBackground(Orion.aurora(this));
         root.addView(col, new android.widget.FrameLayout.LayoutParams(-1, -1));
         root.addView(new SnowView(this), new android.widget.FrameLayout.LayoutParams(-1, -1));
+        turnPanes(getResources().getConfiguration());
         setContentView(root);
+        Orion.enter(col);
         refreshAsync();
     }
 
-    private LinearLayout detail;
+    private LinearLayout detail, panes;
+
+    @Override public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        turnPanes(c);
+    }
+
+    /** List and details side by side in landscape, one above the other in portrait. */
+    private void turnPanes(android.content.res.Configuration c) {
+        boolean wide = c.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+        panes.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        for (int i = 0; i < panes.getChildCount(); i++) {
+            float weight = i == 0 ? 1f : 1.4f;
+            panes.getChildAt(i).setLayoutParams(wide ? new LinearLayout.LayoutParams(0, -1, weight)
+                    : new LinearLayout.LayoutParams(-1, 0, weight));
+        }
+    }
     private String query = "", selected;
     private boolean byCategory = true;
     private final java.util.Set<String> closed = new java.util.HashSet<>();

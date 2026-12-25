@@ -72,7 +72,8 @@ final class Look {
     }
 
     static void rotate(Activity a) {
-        int r = prefs(a).getInt(PREF_ROTATION, 2);
+        int r = prefs(a).getInt(PREF_ROTATION, 0);
+        if (r == 0 && a instanceof Re2Activity) r = 2;   // the game itself stays in landscape
         a.setRequestedOrientation(r == 1 ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
                 : r == 2 ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_FULL_USER);
     }

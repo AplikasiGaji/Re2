@@ -108,7 +108,7 @@ final class SettingsPage {
         LinearLayout g = Orion.group(a, a.getString(R.string.set_rotation));
         pad(a, g, Orion.segmented(a, new String[] { a.getString(R.string.o_auto), a.getString(R.string.rot_portrait),
                         a.getString(R.string.rot_landscape) },
-                Look.prefs(a).getInt(Look.PREF_ROTATION, 2), i -> {
+                Look.prefs(a).getInt(Look.PREF_ROTATION, 0), i -> {
                     Look.prefs(a).edit().putInt(Look.PREF_ROTATION, i).apply();
                     Look.rotate(a);
                 }));

@@ -114,6 +114,48 @@ final class Orion {
         v.setBackground(new RippleDrawable(ColorStateList.valueOf((INK & 0x00FFFFFF) | 0x26000000), shape, mask));
     }
 
+    /** A translucent pane with a light rim, readable in the light and the dark themes. */
+    static android.graphics.drawable.Drawable glass(Context c, float radiusDp) {
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[] {
+                (mix(INK, CARD, 0.10f) & 0x00FFFFFF) | 0xE0000000, (CARD & 0x00FFFFFF) | 0xB8000000 });
+        g.setCornerRadius(dp(c, radiusDp));
+        g.setStroke(Math.max(1, dp(c, 1)), (INK & 0x00FFFFFF) | 0x2E000000);
+        return g;
+    }
+
+    /** Two soft glows of the accent behind the page, so that the glass has something to let through. */
+    static android.graphics.drawable.Drawable aurora(Context c) {
+        return new android.graphics.drawable.Drawable() {
+            private final android.graphics.Paint p = new android.graphics.Paint();
+            @Override public void draw(android.graphics.Canvas canvas) {
+                android.graphics.Rect b = getBounds();
+                canvas.drawColor(NIGHT);
+                float r = Math.max(1, Math.max(b.width(), b.height()) * 0.6f);
+                glow(canvas, b.left, b.top, r, 0x38000000);
+                glow(canvas, b.right, b.bottom, r, 0x22000000);
+            }
+            private void glow(android.graphics.Canvas canvas, float x, float y, float r, int alpha) {
+                p.setShader(new android.graphics.RadialGradient(x, y, r, (AMBER & 0x00FFFFFF) | alpha,
+                        AMBER & 0x00FFFFFF, android.graphics.Shader.TileMode.CLAMP));
+                canvas.drawRect(getBounds(), p);
+            }
+            @Override public void setAlpha(int alpha) {}
+            @Override public void setColorFilter(android.graphics.ColorFilter f) {}
+            @Override public int getOpacity() { return android.graphics.PixelFormat.OPAQUE; }
+        };
+    }
+
+    /** The children rise into place one after another. */
+    static void enter(android.view.ViewGroup group) {
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View v = group.getChildAt(i);
+            v.setAlpha(0f);
+            v.setTranslationY(dp(group.getContext(), 18));
+            v.animate().alpha(1f).translationY(0f).setStartDelay(Math.min(i, 8) * 45L).setDuration(260)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+        }
+    }
+
     /** The page behind the other screens: the flat background colour of the theme. */
     static View backdrop(Context c) {
         View v = new View(c);
@@ -125,7 +167,7 @@ final class Orion {
     static LinearLayout group(Context c, CharSequence title) {
         LinearLayout g = new LinearLayout(c);
         g.setOrientation(LinearLayout.VERTICAL);
-        g.setBackground(pill(CARD, HAIRLINE, 20, c));
+        g.setBackground(glass(c, 20));
         g.setPadding(dp(c, 4), dp(c, 4), dp(c, 4), dp(c, 4));
         if (title != null) {
             TextView t = text(c, title.toString().toUpperCase(), 11, INK_FAINT, true);

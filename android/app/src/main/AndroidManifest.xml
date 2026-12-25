@@ -29,12 +29,12 @@
             android:name=".Launcher"
             android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode"
-            android:screenOrientation="sensorLandscape" />
+            android:screenOrientation="fullUser" />
         <activity
             android:name=".HomeActivity"
             android:exported="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode"
-            android:screenOrientation="sensorLandscape">
+            android:screenOrientation="fullUser">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -44,7 +44,7 @@
             android:name=".ModsActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|navigation|uiMode"
-            android:screenOrientation="sensorLandscape" />
+            android:screenOrientation="fullUser" />
         <activity
             android:name=".Re2Activity"
             android:process=":game"

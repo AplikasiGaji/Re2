@@ -202,9 +202,9 @@ public class HomeActivity extends Activity {
 
     private void build() {
         root = new FrameLayout(this);
-        root.setBackgroundColor(Orion.NIGHT);
+        root.setBackground(Orion.aurora(this));
         boolean fixed = Look.prefs(this).getBoolean(Look.PREF_FIXED, false);
-        boolean rail = fixed && landscape();
+        boolean rail = landscape();
         page = new LinearLayout(this);
         page.setOrientation(rail ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
         root.addView(page, new FrameLayout.LayoutParams(-1, -1));
@@ -215,9 +215,9 @@ public class HomeActivity extends Activity {
         scroll.setClipToPadding(false);
         LinearLayout content = column();
         // wide screens: settings stay a readable column in the middle instead of stretching across
-        int side = destination == NavBar.SETTINGS
+        int side = destination == NavBar.SETTINGS && !rail
                 ? Math.max(20, (getResources().getConfiguration().screenWidthDp - 720) / 2) : 20;
-        content.setPadding(dp(side), dp(14), dp(side), dp(fixed ? 16 : 96));
+        content.setPadding(dp(side), dp(14), dp(side), dp(fixed || rail ? 16 : 96));
         scroll.addView(content);
         player = null;
         Arrays.fill(cards, null);
@@ -227,12 +227,17 @@ public class HomeActivity extends Activity {
         else if (subPage == SubPages.ABOUT) SubPages.about(this, content);
         else {
             content.addView(text(getString(R.string.nav_settings), landscape() ? 28 : 24, Orion.INK, true));
-            SettingsPage.build(this, content);
+            if (rail && getResources().getConfiguration().screenWidthDp >= 640) settingsColumns(content);
+            else SettingsPage.build(this, content);
         }
 
-        LinearLayout nav = NavBar.make(this, destination, rail, !fixed, this::go);
+        LinearLayout nav = NavBar.make(this, destination, rail, !fixed, navFrom, this::go);
+        navFrom = destination;
         if (rail) {
-            page.addView(nav, lp(-2, -1));
+            LinearLayout.LayoutParams side_ = lp(-2, fixed ? -1 : -2);
+            side_.gravity = Gravity.CENTER_VERTICAL;
+            if (!fixed) side_.setMargins(dp(12), dp(12), 0, dp(12));
+            page.addView(nav, side_);
             page.addView(scroll, new LinearLayout.LayoutParams(0, -1, 1));
         } else {
             page.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -243,12 +248,41 @@ public class HomeActivity extends Activity {
                 root.addView(nav, f);
             }
         }
+        // keep the rail and the page clear of a camera cut-out on either side
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
+            android.view.DisplayCutout cut = insets.getDisplayCutout();
+            if (cut != null) page.setPadding(cut.getSafeInsetLeft(), cut.getSafeInsetTop(),
+                    cut.getSafeInsetRight(), 0);
+            return insets;
+        });
         root.addView(new SnowView(this), new FrameLayout.LayoutParams(-1, -1));
-        floatingNav = fixed ? null : nav;
+        floatingNav = fixed || rail ? null : nav;
         hintBar = hintBar();
         root.addView(hintBar, new FrameLayout.LayoutParams(-1, dp(40), Gravity.BOTTOM));
         showHints();
         setContentView(root);
+    }
+
+    private int navFrom = NavBar.GAMES;
+
+    /** The settings groups side by side on a wide screen. */
+    private void settingsColumns(LinearLayout content) {
+        LinearLayout all = column();
+        SettingsPage.build(this, all);
+        LinearLayout both = row();
+        both.setGravity(Gravity.TOP);
+        LinearLayout left = column(), right = column();
+        int count = all.getChildCount();
+        for (int i = 0; i < count; i++) {
+            View v = all.getChildAt(0);
+            all.removeViewAt(0);
+            (i < (count + 1) / 2 - 1 ? left : right).addView(v);
+        }
+        both.addView(left, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -2, 1);
+        p.leftMargin = dp(12);
+        both.addView(right, p);
+        content.addView(both, lp(-1, -2));
     }
 
     private void go(int to) {
@@ -267,6 +301,7 @@ public class HomeActivity extends Activity {
         scroll.setTranslationX(to > from ? dp(32) : -dp(32));
         scroll.animate().alpha(1f).translationX(0f).setDuration(280)
                 .setInterpolator(new android.view.animation.PathInterpolator(0.2f, 0f, 0f, 1f)).start();
+        Orion.enter((ViewGroup) ((ScrollView) scroll).getChildAt(0));
     }
 
     private LinearLayout header(LinearLayout into, String heading, String sub) {
@@ -326,7 +361,7 @@ public class HomeActivity extends Activity {
         }
         boolean small = Look.prefs(this).getBoolean(Look.PREF_SMALL, false);
         android.util.DisplayMetrics dm = getResources().getDisplayMetrics();
-        int room = dm.widthPixels - dp(40) - (Look.prefs(this).getBoolean(Look.PREF_FIXED, false) && landscape() ? dp(100) : 0);
+        int room = dm.widthPixels - dp(40) - (landscape() ? dp(110) : 0);
         int columns = Math.max(2, room / dp(small ? 120 : 160));
         int width = (room - dp(12) * (columns - 1)) / columns;
         LinearLayout line = null;
@@ -377,7 +412,7 @@ public class HomeActivity extends Activity {
         boolean wide = landscape();
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
-        card.setBackground(shape(Orion.CARD, Orion.HAIRLINE, 24));
+        card.setBackground(Orion.glass(this, 24));
         card.setPadding(dp(12), dp(12), dp(12), dp(12));
         LinearLayout left = row();
         FrameLayout art = art(selected);
@@ -735,7 +770,11 @@ public class HomeActivity extends Activity {
         overlay.setClickable(true);
         LinearLayout panel = column();
         panel.setPadding(dp(20), dp(16), dp(20), dp(16));
-        panel.setBackground(shape(Orion.CARD, Orion.HAIRLINE, 24));
+        panel.setBackground(Orion.glass(this, 24));
+        panel.setAlpha(0f);
+        panel.setScaleX(0.94f);
+        panel.setScaleY(0.94f);
+        panel.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(200).start();
         panel.addView(text(heading, 18, Orion.INK, true), margin(-2, -2, 0, 0));
         ScrollView scroll = new ScrollView(this);
         scroll.addView(panel);

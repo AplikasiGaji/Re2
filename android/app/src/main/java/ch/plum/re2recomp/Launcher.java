@@ -753,7 +753,10 @@ public class Launcher extends Activity {
         String[] names = { getString(R.string.o_group_graphics), getString(R.string.fg_title),
                 getString(R.string.o_group_driver), getString(R.string.o_group_controls),
                 getString(R.string.hub_cat_save), getString(R.string.o_group_tools), getString(R.string.hub_cat_info) };
+        boolean wide = getResources().getConfiguration().orientation
+                == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
         LinearLayout tabs = new LinearLayout(this);
+        if (wide) tabs.setOrientation(LinearLayout.VERTICAL);
         categories = new TextView[panels.length];
         for (int i = 0; i < panels.length; i++) {
             final int at = i;
@@ -768,15 +771,29 @@ public class Launcher extends Activity {
                     Orion.press(categories[k], k == at ? Orion.AMBER : Orion.CARD, k == at ? 0 : Orion.HAIRLINE, 18);
                     categories[k].setTextColor(k == at ? Orion.ON_AMBER : Orion.INK);
                 }
+                for (View panel : panels[at]) {
+                    panel.setAlpha(0f);
+                    panel.setTranslationY(dp(16));
+                    panel.animate().alpha(1f).translationY(0f).setDuration(240).start();
+                }
             });
-            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-2, -2);
-            tp.rightMargin = dp(8);
+            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(wide ? -1 : -2, -2);
+            if (wide) tp.bottomMargin = dp(8); else tp.rightMargin = dp(8);
             tabs.addView(categories[i], tp);
         }
-        android.widget.HorizontalScrollView tabScroll = new android.widget.HorizontalScrollView(this);
-        tabScroll.setHorizontalScrollBarEnabled(false);
-        tabScroll.addView(tabs);
-        page.addView(tabScroll, Orion.stack(this, 12));
+        ScrollView side = null;
+        if (wide) {
+            side = new ScrollView(this);
+            side.setVerticalScrollBarEnabled(false);
+            side.setPadding(dp(12), dp(12), dp(10), dp(12));
+            side.setBackground(Orion.glass(this, 0));
+            side.addView(tabs);
+        } else {
+            android.widget.HorizontalScrollView tabScroll = new android.widget.HorizontalScrollView(this);
+            tabScroll.setHorizontalScrollBarEnabled(false);
+            tabScroll.addView(tabs);
+            page.addView(tabScroll, Orion.stack(this, 12));
+        }
         for (LinearLayout[] group : panels)
             for (LinearLayout panel : group) page.addView(panel, Orion.stack(this, 12));
 
@@ -784,8 +801,14 @@ public class Launcher extends Activity {
         scroll.setVerticalScrollBarEnabled(false);
         scroll.addView(page);
         android.widget.FrameLayout root = new android.widget.FrameLayout(this);
-        root.setBackgroundColor(Orion.NIGHT);
-        root.addView(scroll, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        root.setBackground(Orion.aurora(this));
+        if (side == null) root.addView(scroll, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        else {
+            LinearLayout split = new LinearLayout(this);
+            split.addView(side, new LinearLayout.LayoutParams(dp(180), -1));
+            split.addView(scroll, new LinearLayout.LayoutParams(0, -1, 1f));
+            root.addView(split, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        }
         root.addView(new SnowView(this), new android.widget.FrameLayout.LayoutParams(-1, -1));
         categories[Math.max(0, Math.min(category, panels.length - 1))].callOnClick();
         namesFollowGame(status);
