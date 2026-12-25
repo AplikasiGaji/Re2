@@ -381,8 +381,23 @@ static void *xa_mixer_thread(void *arg)
             if (ax > peak) peak = ax;
             mix[i] = x;
         }
-        if (sink_ok) w64_audio_sink_write(mix, nframes);
-        else usleep((useconds_t)((nframes * 1000000ULL) / XA_RATE));
+        /* Fast-forward: the voices are still mixed and their callbacks fired block by block, but only every
+         * speed-th frame reaches the device. The queue then drains the game's audio speed times as fast, so
+         * dialogue keeps pace with the picture (at a higher pitch). */
+        unsigned speed = w64_game_speed_now();
+        int nout = nframes;
+        if (speed > 1) {
+            static unsigned phase;
+            nout = 0;
+            for (int i = 0; i < nframes; i++) {
+                if (phase++ % speed) continue;
+                mix[nout * 2 + 0] = mix[i * 2 + 0];
+                mix[nout * 2 + 1] = mix[i * 2 + 1];
+                nout++;
+            }
+        }
+        if (sink_ok) { if (nout > 0) w64_audio_sink_write(mix, nout); }
+        else usleep((useconds_t)((nout * 1000000ULL) / XA_RATE));
         stat_frames += (unsigned long)nframes;
 
         if (ndone > 0) {

@@ -216,6 +216,25 @@ void w64_game_speed(unsigned speed)
     pthread_mutex_unlock(&g_clock_mu);
 }
 
+static unsigned g_menu_speed = 1;
+
+void w64_game_speed_menu(unsigned speed)
+{
+    if (speed < 1 || speed > 8) speed = 1;
+    __atomic_store_n(&g_menu_speed, speed, __ATOMIC_RELAXED);
+    w64_game_speed(speed);
+}
+
+unsigned w64_game_speed_now(void)
+{
+    pthread_mutex_lock(&g_clock_mu);
+    unsigned s = g_clock_speed;
+    pthread_mutex_unlock(&g_clock_mu);
+    return s;
+}
+
+unsigned w64_game_speed_chosen(void) { return __atomic_load_n(&g_menu_speed, __ATOMIC_RELAXED); }
+
 /* ------------------------------------------------------------------ registry */
 #define REG_MAX 4096
 static const w64_export_t *g_reg[REG_MAX];

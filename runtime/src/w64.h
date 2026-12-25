@@ -148,6 +148,9 @@ uint32_t w64_get_last_error(void);
 uint64_t w64_now_ns(void);
 uint64_t w64_game_ns(void);
 void w64_game_speed(unsigned speed);
+void w64_game_speed_menu(unsigned speed);    /* the in-game panel's choice */
+unsigned w64_game_speed_chosen(void);
+unsigned w64_game_speed_now(void);           /* what the clock runs at, for the sound to keep pace */
 
 /* the TEB of the calling thread */
 extern __thread uint8_t *w64_teb;

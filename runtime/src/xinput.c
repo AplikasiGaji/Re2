@@ -57,7 +57,12 @@ void w64_xinput_set(int idx, int connected, uint16_t buttons, uint8_t lt, uint8_
     p->lx = lx; p->ly = ly; p->rx = rx; p->ry = ry;
 #ifdef W64_GAME_RE7
     /* RE7: hold L3 + R3 on the first pad to fast-forward (cutscenes). */
-    if (idx == 0) w64_game_speed(connected && (buttons & 0xC0) == 0xC0 ? 4u : 1u);
+    /* a pad poll must not undo the panel's choice */
+    if (idx == 0) {
+        unsigned chosen = w64_game_speed_chosen();
+        unsigned held = connected && (buttons & 0xC0) == 0xC0 ? 4u : 1u;
+        w64_game_speed(held > chosen ? held : chosen);
+    }
 #endif
     pthread_mutex_unlock(&g_mu);
     if (newly_connected) {
