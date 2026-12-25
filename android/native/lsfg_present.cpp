@@ -508,6 +508,9 @@ void remember(VkPhysicalDevice pd, VkDevice device, bool capable) {
     d = Device{};
     d.pd = pd;
     d.capable = capable;
+    // DXVK asks for vkGetDeviceProcAddr only after the device exists, so hookGetInstanceProcAddr may not have
+    // seen it yet: calling the empty pointer crashed the game at start.
+    if (!g_nextGdpa) g_nextGdpa = inst<PFN_vkGetDeviceProcAddr>("vkGetDeviceProcAddr");
 #define X(n) d.fn.n = reinterpret_cast<PFN_vk##n>(g_nextGdpa(device, "vk" #n));
     DEVICE_FNS(X)
 #undef X

@@ -65,6 +65,8 @@ target_link_libraries(VkLayer_winfg PRIVATE log dl)
 set(LSFG ${CMAKE_CURRENT_SOURCE_DIR}/lsfg)
 set(DXBC ${CMAKE_CURRENT_SOURCE_DIR}/dxbc)
 file(GLOB LSFG_SOURCES CONFIGURE_DEPENDS ${LSFG}/*.cpp ${DXBC}/src/dxbc/*.cpp ${DXBC}/src/spirv/*.cpp ${DXBC}/src/util/*.cpp)
+# lsfg_present.cpp belongs to the main library (one folder up); a stray copy here must not be built twice
+list(REMOVE_ITEM LSFG_SOURCES ${LSFG}/lsfg_present.cpp)
 add_library(re2_lsfg SHARED ${LSFG_SOURCES})
 set_target_properties(re2_lsfg PROPERTIES CXX_STANDARD 17)
 target_include_directories(re2_lsfg PRIVATE ${LSFG} ${DXBC}/include/dxbc ${DXBC}/include/spirv ${DXBC}/include/util ${DXBC}/include/dxvk)
