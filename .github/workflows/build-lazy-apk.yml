@@ -9,6 +9,11 @@ on:
         type: boolean
         required: false
         default: false
+      prerelease:
+        description: 'Publish for the Testing update channel only'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
@@ -107,6 +112,9 @@ jobs:
             exit 1
           fi
           TAG="build-$((100 + GITHUB_RUN_NUMBER))"
+          VER=$(grep -o 'versionName = "[^"]*"' android/app/build.gradle.kts | cut -d'"' -f2)
+          if [ "${{ github.event.inputs.prerelease }}" = "true" ]; then KIND=--prerelease; else KIND=--latest; fi
+          # the "- " lines of the notes are what the app shows in its update sheet
           gh release create "$TAG" out/RE-NATIVE-Lazy-*.apk out/SHA256SUMS.txt \
-            --target "$GITHUB_SHA" --latest --title "RE NATIVE ($TAG)" \
-            --notes "Lazy JIT APK, no game files included."
+            --target "$GITHUB_SHA" $KIND --title "RE NATIVE $VER (build $((100 + GITHUB_RUN_NUMBER)))" \
+            --notes-file release-notes/next.md
