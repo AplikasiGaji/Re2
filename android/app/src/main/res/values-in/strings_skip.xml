@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="skip_title">Lewati cutscene</string>
+    <string name="skip_now">Percepat sekarang</string>
+    <string name="skip_note">Game dan suaranya dipercepat; suara jadi lebih tinggi. Matikan setelah adegan selesai.</string>
+    <string name="skip_button">Tombol di layar</string>
+    <string name="skip_button_note">▶▶ mempercepat. ⏭ SKIP membuka menu jeda game, lalu pilih Skip di sana.</string>
+</resources>
