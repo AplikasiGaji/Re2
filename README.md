@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/icon_512.png" width="128" alt="Resident Evil 2 Android Icon" />
+  <img src="docs/icon_512.png" width="128" alt="RE NATIVE" />
 </p>
 
-# Resident Evil 2 — Android ARM64 (Clean-Room Lazy JIT & Self-Build AOT)
+# RE NATIVE — Android ARM64 (Clean-Room Lazy JIT & Self-Build AOT)
 
 **[Deutsch (README.de.md)](README.de.md)**
 
