@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_hud">HUD</string>
+    <string name="set_updates">Version und Updates</string>
+    <string name="set_find">Einstellung suchen</string>
+    <string name="hud_over">HUD über dem Spiel</string>
+    <string name="hud_over_desc">Beim Spielen mit dem Finger verschieben; Antippen öffnet die Einstellungen.</string>
+    <string name="hud_layout">Anordnung</string>
+    <string name="hud_layout_line">In einer Zeile</string>
+    <string name="hud_layout_panel">Tafel</string>
+    <string name="hud_layout_fps">Nur FPS</string>
+    <string name="hud_size">HUD-Größe</string>
+    <string name="hud_opacity">HUD-Deckkraft</string>
+    <string name="hud_background">Hintergrund unter dem HUD</string>
+    <string name="hud_background_desc">Ohne ihn bleiben nur die Zahlen, mit dunklem Rand, damit sie auf hellem Bild lesbar sind.</string>
+    <string name="hud_lock">HUD sperren</string>
+    <string name="hud_lock_desc">Es lässt sich nicht versehentlich verschieben; Berührungen gehen an das Spiel.</string>
+    <string name="hud_reset_place">HUD zurück in seine Ecke</string>
+    <string name="up_new">Eine neue Version ist da, %1$s. Installiert ist %2$s (Build %3$d).</string>
+    <string name="up_more">Weitere Änderungen: %1$d</string>
+    <string name="up_later">Nicht jetzt</string>
+    <string name="up_update">Aktualisieren</string>
+    <string name="up_allow">Installation aus dieser App erlauben, dann erneut auf Aktualisieren tippen.</string>
+    <string name="up_downloading">Wird geladen %1$d%%</string>
+    <string name="up_damaged">Der Download ist unvollständig oder beschädigt</string>
+    <string name="up_failed">Update fehlgeschlagen: %1$s</string>
+    <string name="up_checking">Wird geprüft…</string>
+    <string name="up_check_failed">Prüfung fehlgeschlagen: %1$s</string>
+    <string name="up_available">%1$s ist verfügbar</string>
+    <string name="up_never">Noch nicht geprüft</string>
+    <string name="up_latest">Neueste Version · geprüft um %1$s</string>
+    <string name="up_see">Update ansehen (%1$s)</string>
+    <string name="up_channel">Update-Kanal</string>
+    <string name="up_stable">Stabil</string>
+    <string name="up_testing">Test</string>
+    <string name="up_stable_desc">Nur bereits erprobte Versionen.</string>
+    <string name="up_testing_desc">Auch Versionen, die noch erprobt werden.</string>
+    <string name="up_at_start">Beim Start prüfen</string>
+    <string name="up_at_start_desc">Eine neue Version wird einmal angeboten; nichts wird ohne dich geladen.</string>
+    <string name="up_source">Neue Versionen kommen von der GitHub-Seite des Projekts; jeder Download wird vor der Installation geprüft.</string>
+    <string-array name="set_keywords">
+        <item>design farbe drehung schnee</item>
+        <item>hud fps anzeige größe</item>
+        <item>gamepad touch steuerung</item>
+        <item>treiber vulkan turnip lossless</item>
+        <item>bibliothek cover trailer</item>
+        <item>sprache</item>
+        <item>update version</item>
+        <item>über protokoll mods</item>
+    </string-array>
+</resources>
