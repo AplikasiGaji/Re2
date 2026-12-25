@@ -13,7 +13,9 @@ DXVK_TAG=native-1.9.2b
 
 mkdir -p "$TP/dl"
 cd "$TP"
-get() { [ -s "$2" ] || curl -fsSL -o "$2" "$1"; }
+# retried, and written to a .part file first so a broken download is never taken for a finished one
+dl() { curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors -o "$2.part" "$1" && mv "$2.part" "$2"; }
+get() { [ -s "$2" ] || dl "$1" "$2"; }
 
 if [ ! -d dxvk-native/.git ]; then
   git clone -q --depth 1 --branch "$DXVK_TAG" "$DXVK_REPO" dxvk-native
@@ -34,7 +36,7 @@ if [ ! -f turnip/libvulkan_turnip.so ]; then
   echo "fetch Mesa Turnip v26.0.0-R8 GMEM"
   mkdir -p turnip
   TMPZIP=$(mktemp /tmp/turnip.XXXXXX.zip)
-  if curl -fsSL -o "$TMPZIP" "https://github.com/K11MCH1/AdrenoToolsDrivers/releases/download/v26.0.0-rc08/Turnip_v26.0.0_R8_Gmem.zip"; then
+  if curl -fsSL --retry 5 --retry-delay 5 --retry-all-errors -o "$TMPZIP" "https://github.com/K11MCH1/AdrenoToolsDrivers/releases/download/v26.0.0-rc08/Turnip_v26.0.0_R8_Gmem.zip"; then
     python3 -c 'import zipfile, sys; z=zipfile.ZipFile(sys.argv[1]); n=[x for x in z.namelist() if x.endswith(".so")][0]; open(sys.argv[2],"wb").write(z.read(n))' "$TMPZIP" turnip/libvulkan_turnip.so
   else
     echo "warning: could not fetch Turnip ZIP; building without bundled Turnip"
@@ -45,7 +47,8 @@ fi
 if [ ! -f stb/stb_vorbis.c ]; then
   echo "fetch stb_vorbis.c"
   mkdir -p stb
-  get https://raw.githubusercontent.com/nothings/stb/master/stb_vorbis.c stb/stb_vorbis.c
+  get https://raw.githubusercontent.com/nothings/stb/master/stb_vorbis.c stb/stb_vorbis.c ||
+    get https://cdn.jsdelivr.net/gh/nothings/stb@master/stb_vorbis.c stb/stb_vorbis.c
 fi
 
 echo "third_party ready"
