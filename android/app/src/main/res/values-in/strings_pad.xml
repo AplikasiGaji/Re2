@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gp_title">Gamepad</string>
+    <string name="gp_connected">Terhubung</string>
+    <string name="gp_none">Tidak ada gamepad terhubung</string>
+    <string name="gp_none_hint">Hubungkan lewat Bluetooth atau USB</string>
+    <string name="gp_on">%1$s terhubung</string>
+    <string name="gp_off">%1$s terputus</string>
+    <string name="gp_signs">Tanda tombol</string>
+    <string name="gp_signs_note">Sesuai gamepad Anda</string>
+    <string name="gp_choose">Tombol untuk memilih</string>
+    <string name="gp_hints">Petunjuk tombol</string>
+    <string name="gp_hints_note">Baris di bawah layar saat memakai gamepad</string>
+    <string name="gp_what">Fungsi tombol</string>
+    <string name="gp_move">Bergerak</string>
+    <string name="gp_select">Pilih</string>
+    <string name="gp_back">Kembali</string>
+    <string name="gp_add">Tambah game</string>
+    <string name="gp_menu">Menu</string>
+    <string name="gp_sections">Bagian</string>
+    <string name="gp_filters">Filter pustaka</string>
+    <string name="gp_in_games">Pengaturan ini untuk launcher. Di dalam game, gamepad dibaca oleh game.</string>
+    <string name="gp_touch_layout">Atur kontrol sentuh</string>
+    <string name="rot_note">Dalam mode potret, gambar game berada di tengah dan tetap melebar.</string>
+    <string name="about_title">Tentang</string>
+    <string name="about_phone">Ponsel</string>
+    <string name="about_cpu">Prosesor</string>
+    <string name="about_screen">Layar</string>
+    <string name="about_project">Halaman proyek</string>
+    <string name="about_report">Laporkan masalah</string>
+    <string name="about_licences">Lisensi</string>
+</resources>

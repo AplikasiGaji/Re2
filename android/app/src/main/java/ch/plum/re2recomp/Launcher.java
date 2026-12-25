@@ -252,7 +252,12 @@ public class Launcher extends Activity {
             }
             return true;
         }
-        if (k == android.view.KeyEvent.KEYCODE_BUTTON_B) { if (press) finish(); return true; }
+        if (k == Gamepads.backKey(this)) { if (press) finish(); return true; }
+        if (k == Gamepads.selectKey(this)) {
+            View f = getCurrentFocus();
+            if (press && f != null) f.performClick();
+            return true;
+        }
         return super.dispatchKeyEvent(e);
     }
 
@@ -526,9 +531,18 @@ public class Launcher extends Activity {
 
     @Override protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(Look.wrap(base)); }
 
+    @Override public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        // lay the page out again only when the screen turned (a gamepad connecting also lands here), never during an import
+        if (c.orientation != shownOrientation && importer == null) recreate();
+    }
+
+    private int shownOrientation;
+
     @Override protected void onCreate(Bundle b) {
         Look.apply(this);
         super.onCreate(b);
+        shownOrientation = getResources().getConfiguration().orientation;
         if (b == null && getIntent().hasExtra("tab")) category = getIntent().getIntExtra("tab", 0);
         GameImporter.MAIN_EXE = selected(this) + ".exe";
         if (!isTaskRoot() && Intent.ACTION_MAIN.equals(getIntent().getAction())
@@ -718,13 +732,14 @@ public class Launcher extends Activity {
         top.setGravity(android.view.Gravity.CENTER_VERTICAL);
         top.addView(Orion.round(this, "‹", 40, this::finish));
         String number = selected(this).substring(2);
-        TextView heading = Orion.text(this, "Resident Evil " + number, 24, Orion.INK, true);
+        boolean tall = getResources().getConfiguration().screenWidthDp < 600;
+        TextView heading = Orion.text(this, "Resident Evil " + number, tall ? 18 : 24, Orion.INK, true);
         heading.setSingleLine(true);
         LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(0, -2, 1f);
         hp.leftMargin = dp(14);
         hp.rightMargin = dp(10);
         top.addView(heading, hp);
-        top.addView(play, new LinearLayout.LayoutParams(dp(150), -2));
+        top.addView(play, new LinearLayout.LayoutParams(dp(tall ? 110 : 150), -2));
         page.addView(top);
 
         LinearLayout card = Orion.group(this, null);

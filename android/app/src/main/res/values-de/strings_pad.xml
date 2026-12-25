@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gp_title">Gamepad</string>
+    <string name="gp_connected">Verbunden</string>
+    <string name="gp_none">Kein Gamepad verbunden</string>
+    <string name="gp_none_hint">Per Bluetooth oder USB verbinden</string>
+    <string name="gp_on">%1$s verbunden</string>
+    <string name="gp_off">%1$s getrennt</string>
+    <string name="gp_signs">Tastenzeichen</string>
+    <string name="gp_signs_note">Wie auf deinem Gamepad</string>
+    <string name="gp_choose">Taste zum Auswählen</string>
+    <string name="gp_hints">Tastenhinweise</string>
+    <string name="gp_hints_note">Eine Zeile am unteren Rand, während du ein Gamepad benutzt</string>
+    <string name="gp_what">Tastenbelegung</string>
+    <string name="gp_move">Bewegen</string>
+    <string name="gp_select">Auswählen</string>
+    <string name="gp_back">Zurück</string>
+    <string name="gp_add">Spiel hinzufügen</string>
+    <string name="gp_menu">Menü</string>
+    <string name="gp_sections">Bereiche</string>
+    <string name="gp_filters">Bibliotheksfilter</string>
+    <string name="gp_in_games">Gilt für den Launcher. Spiele lesen das Gamepad selbst.</string>
+    <string name="gp_touch_layout">Touch-Steuerung bearbeiten</string>
+    <string name="rot_note">Im Hochformat sitzt das Spielbild in der Mitte und bleibt breit.</string>
+    <string name="about_title">Über</string>
+    <string name="about_phone">Telefon</string>
+    <string name="about_cpu">Prozessor</string>
+    <string name="about_screen">Bildschirm</string>
+    <string name="about_project">Projektseite</string>
+    <string name="about_report">Problem melden</string>
+    <string name="about_licences">Lizenzen</string>
+</resources>

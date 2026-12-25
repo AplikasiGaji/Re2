@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gp_title">Gamepad</string>
+    <string name="gp_connected">Connected</string>
+    <string name="gp_none">No gamepad connected</string>
+    <string name="gp_none_hint">Connect one by Bluetooth or USB</string>
+    <string name="gp_on">%1$s connected</string>
+    <string name="gp_off">%1$s disconnected</string>
+    <string name="gp_signs">Button signs</string>
+    <string name="gp_signs_note">As on your gamepad</string>
+    <string name="gp_choose">Button that selects</string>
+    <string name="gp_hints">Button hints</string>
+    <string name="gp_hints_note">A line at the bottom of the screen while you use a gamepad</string>
+    <string name="gp_what">What the buttons do</string>
+    <string name="gp_move">Move</string>
+    <string name="gp_select">Select</string>
+    <string name="gp_back">Back</string>
+    <string name="gp_add">Add game</string>
+    <string name="gp_menu">Menu</string>
+    <string name="gp_sections">Sections</string>
+    <string name="gp_filters">Library filter</string>
+    <string name="gp_in_games">These settings are for the launcher. Games read the gamepad themselves.</string>
+    <string name="gp_touch_layout">Edit touch controls</string>
+    <string name="rot_note">In portrait the game picture sits in the middle, still wide.</string>
+    <string name="about_title">About</string>
+    <string name="about_phone">Phone</string>
+    <string name="about_cpu">Processor</string>
+    <string name="about_screen">Screen</string>
+    <string name="about_project">Project page</string>
+    <string name="about_report">Report a problem</string>
+    <string name="about_licences">Licences</string>
+</resources>

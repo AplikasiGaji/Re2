@@ -13,6 +13,7 @@ final class SettingsPage {
     private SettingsPage() {}
 
     static void build(HomeActivity a, LinearLayout into) {
+        screen(a, into);
         appearance(a, into);
         library(a, into);
         components(a, into);
@@ -65,13 +66,6 @@ final class SettingsPage {
         }
         pad(a, g, swatches);
 
-        g.addView(label(a, R.string.set_rotation));
-        pad(a, g, Orion.segmented(a, new String[] { a.getString(R.string.o_auto), a.getString(R.string.rot_portrait),
-                        a.getString(R.string.rot_landscape) },
-                Look.prefs(a).getInt(Look.PREF_ROTATION, 2), i -> {
-                    Look.prefs(a).edit().putInt(Look.PREF_ROTATION, i).apply();
-                    Look.rotate(a);
-                }));
         g.addView(Orion.switchRow(a, a.getString(R.string.set_fixed_nav), null,
                 Look.prefs(a).getBoolean(Look.PREF_FIXED, false), on -> put(a, Look.PREF_FIXED, on)).view);
         g.addView(Orion.switchRow(a, a.getString(R.string.set_snow), null, SnowView.enabled(a), on -> {
@@ -110,8 +104,22 @@ final class SettingsPage {
         add(a, into, g);
     }
 
+    private static void screen(HomeActivity a, LinearLayout into) {
+        LinearLayout g = Orion.group(a, a.getString(R.string.set_rotation));
+        pad(a, g, Orion.segmented(a, new String[] { a.getString(R.string.o_auto), a.getString(R.string.rot_portrait),
+                        a.getString(R.string.rot_landscape) },
+                Look.prefs(a).getInt(Look.PREF_ROTATION, 2), i -> {
+                    Look.prefs(a).edit().putInt(Look.PREF_ROTATION, i).apply();
+                    Look.rotate(a);
+                }));
+        g.addView(label(a, R.string.rot_note));
+        add(a, into, g);
+    }
+
     private static void controls(HomeActivity a, LinearLayout into) {
         LinearLayout g = Orion.group(a, a.getString(R.string.o_group_controls));
+        g.addView(Orion.row(a, a.getString(R.string.gp_title), Gamepads.summary(a), "›", null,
+                () -> a.openPage(SubPages.GAMEPAD)).view);
         g.addView(Orion.row(a, a.getString(R.string.set_controls), a.getString(R.string.set_controls_desc), "›", null,
                 () -> a.openGame(Launcher.TAB_CONTROLS)).view);
         add(a, into, g);
@@ -144,8 +152,8 @@ final class SettingsPage {
                 () -> a.openGame(Launcher.TAB_TOOLS)).view);
         g.addView(Orion.row(a, a.getString(R.string.home_mods), null, "›", null,
                 () -> a.startActivity(new Intent(a, ModsActivity.class).putExtra("game", Launcher.selected(a)))).view);
-        g.addView(Orion.row(a, a.getString(R.string.app_name), a.getString(R.string.set_licences),
-                BuildConfig.VERSION_NAME, null, null).view);
+        g.addView(Orion.row(a, a.getString(R.string.about_title), DeviceInfo.phone() + " · " + BuildConfig.VERSION_NAME,
+                "›", null, () -> a.openPage(SubPages.ABOUT)).view);
         add(a, into, g);
     }
 

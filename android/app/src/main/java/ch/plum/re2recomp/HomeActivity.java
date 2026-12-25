@@ -1,5 +1,9 @@
 package ch.plum.re2recomp;
 
+import android.widget.Toast;
+import android.view.MotionEvent;
+import android.view.InputDevice;
+import android.hardware.input.InputManager;
 import android.Manifest;
 import android.app.Activity;
 import android.content.Context;
@@ -78,6 +82,11 @@ public class HomeActivity extends Activity {
     private boolean resumed;
     private final Runnable startTrailer = this::startTrailer;
     private int selected, destination = NavBar.GAMES, filter, coverGame, exportGame;
+    private int subPage = SubPages.NONE;
+    private boolean padUsed;
+    private final boolean[] triggerHeld = new boolean[2];
+    private final android.util.SparseArray<String> pads = new android.util.SparseArray<>();
+    private View hintBar, floatingNav;
     private boolean waitingForAccess;
     private GameLibrary.Job job;
     private final List<ParcelFileDescriptor> fds = new ArrayList<>();
@@ -100,6 +109,7 @@ public class HomeActivity extends Activity {
         }
         if (b != null) {
             destination = b.getInt("destination", NavBar.GAMES);
+            subPage = b.getInt("subPage");
             coverGame = b.getInt("coverGame");
             exportGame = b.getInt("exportGame");
         }
@@ -113,6 +123,7 @@ public class HomeActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle b) {
         super.onSaveInstanceState(b);
         b.putInt("destination", destination);
+        b.putInt("subPage", subPage);
         b.putInt("coverGame", coverGame);
         b.putInt("exportGame", exportGame);
     }
@@ -202,14 +213,19 @@ public class HomeActivity extends Activity {
         scroll.setVerticalScrollBarEnabled(false);
         scroll.setClipToPadding(false);
         LinearLayout content = column();
-        content.setPadding(dp(20), dp(14), dp(20), dp(fixed ? 16 : 96));
+        // wide screens: settings stay a readable column in the middle instead of stretching across
+        int side = destination == NavBar.SETTINGS
+                ? Math.max(20, (getResources().getConfiguration().screenWidthDp - 720) / 2) : 20;
+        content.setPadding(dp(side), dp(14), dp(side), dp(fixed ? 16 : 96));
         scroll.addView(content);
         player = null;
         Arrays.fill(cards, null);
         if (destination == NavBar.GAMES) games(content);
         else if (destination == NavBar.DOWNLOADS) downloads(content);
+        else if (subPage == SubPages.GAMEPAD) SubPages.gamepad(this, content);
+        else if (subPage == SubPages.ABOUT) SubPages.about(this, content);
         else {
-            content.addView(text(getString(R.string.nav_settings), 28, Orion.INK, true));
+            content.addView(text(getString(R.string.nav_settings), landscape() ? 28 : 24, Orion.INK, true));
             SettingsPage.build(this, content);
         }
 
@@ -227,11 +243,19 @@ public class HomeActivity extends Activity {
             }
         }
         root.addView(new SnowView(this), new FrameLayout.LayoutParams(-1, -1));
+        floatingNav = fixed ? null : nav;
+        hintBar = hintBar();
+        root.addView(hintBar, new FrameLayout.LayoutParams(-1, dp(40), Gravity.BOTTOM));
+        showHints();
         setContentView(root);
     }
 
     private void go(int to) {
-        if (to == destination) return;
+        if (to == destination) {
+            if (subPage != SubPages.NONE) openPage(SubPages.NONE);
+            return;
+        }
+        subPage = SubPages.NONE;
         int from = destination;
         destination = to;
         rebuild();
@@ -247,7 +271,7 @@ public class HomeActivity extends Activity {
     private LinearLayout header(LinearLayout into, String heading, String sub) {
         LinearLayout head = row();
         LinearLayout names = column();
-        names.addView(text(heading, 28, Orion.INK, true));
+        names.addView(text(heading, landscape() ? 28 : 22, Orion.INK, true));
         if (sub != null) names.addView(text(sub, 13, Orion.INK_SOFT, false), margin(-2, -2, 0, 4));
         head.addView(names, new LinearLayout.LayoutParams(0, -2, 1));
         into.addView(head, lp(-1, -2));
@@ -356,10 +380,10 @@ public class HomeActivity extends Activity {
         card.setPadding(dp(12), dp(12), dp(12), dp(12));
         LinearLayout left = row();
         FrameLayout art = art(selected);
-        left.addView(art, lp(dp(84), dp(112)));
+        left.addView(art, lp(dp(wide ? 104 : 76), dp(wide ? 138 : 101)));
         LinearLayout info = column();
         info.addView(text(getString(R.string.hero_continue).toUpperCase(), 11, Orion.AMBER, true));
-        info.addView(text(TITLES[selected], 22, Orion.INK, true), margin(-2, -2, 0, 4));
+        info.addView(text(TITLES[selected], wide ? 24 : 19, Orion.INK, true), margin(-2, -2, 0, 4));
         info.addView(text(dlcLine(selected), 12, Orion.INK_SOFT, false), margin(-2, -2, 0, 4));
         LinearLayout actions = row();
         TextView play = button(getString(ready(selected) ? R.string.home_play : R.string.hub_add), true, this::playOrAdd);
@@ -1110,6 +1134,7 @@ public class HomeActivity extends Activity {
     @Override public void onBackPressed() {
         if (job != null) job.cancelled = true;
         else if (overlay != null) dismiss();
+        else if (subPage != SubPages.NONE) openPage(SubPages.NONE);
         else if (destination != NavBar.GAMES) go(NavBar.GAMES);
         else super.onBackPressed();
     }
@@ -1119,16 +1144,127 @@ public class HomeActivity extends Activity {
         super.onDestroy();
     }
 
-    /** A select, B back, X game settings, Y add a game, Start long-press menu, shoulders switch page. */
+    // ---- gamepad ----------------------------------------------------------------------------------------------
+
+    void openPage(int page) {
+        subPage = page;
+        rebuild();
+        ScrollView scroll = root.findViewWithTag("scroll");
+        if (scroll != null) scroll.post(() -> scroll.scrollTo(0, 0));
+    }
+
+    private final InputManager.InputDeviceListener padWatch = new InputManager.InputDeviceListener() {
+        @Override public void onInputDeviceAdded(int id) {
+            InputDevice d = InputDevice.getDevice(id);
+            if (!Gamepads.isController(d)) return;
+            pads.put(id, d.getName());
+            Toast.makeText(HomeActivity.this, getString(R.string.gp_on, d.getName()), Toast.LENGTH_SHORT).show();
+            padsChanged();
+        }
+
+        @Override public void onInputDeviceRemoved(int id) {
+            String name = pads.get(id);
+            if (name == null) return;
+            pads.remove(id);
+            Toast.makeText(HomeActivity.this, getString(R.string.gp_off, name), Toast.LENGTH_SHORT).show();
+            if (pads.size() == 0) padUsed = false;
+            padsChanged();
+        }
+
+        @Override public void onInputDeviceChanged(int id) {}
+    };
+
+    private void padsChanged() {
+        if (overlay == null) rebuild();
+    }
+
+    @Override protected void onStart() {
+        super.onStart();
+        pads.clear();
+        for (InputDevice d : Gamepads.connected()) pads.put(d.getId(), d.getName());
+        ((InputManager) getSystemService(INPUT_SERVICE)).registerInputDeviceListener(padWatch, ui);
+        if (destination == NavBar.SETTINGS) padsChanged();
+    }
+
+    @Override protected void onStop() {
+        ((InputManager) getSystemService(INPUT_SERVICE)).unregisterInputDeviceListener(padWatch);
+        super.onStop();
+    }
+
+    /** The line of button hints at the foot of the screen. */
+    private View hintBar() {
+        LinearLayout line = row();
+        line.setPadding(dp(12), 0, dp(12), 0);
+        String[][] signs = Gamepads.signs(this);
+        for (int i = 1; i < signs.length; i++) {
+            for (String s : signs[i]) line.addView(SubPages.badge(this, s), SubPages.badgeSize(this, s));
+            line.addView(text(getString(Gamepads.ACTIONS[i]), 12, Orion.INK_SOFT, false), margin(-2, -2, 2, 0));
+            line.addView(new View(this), lp(dp(14), 1));
+        }
+        HorizontalScrollView bar = new HorizontalScrollView(this);
+        bar.setHorizontalScrollBarEnabled(false);
+        bar.setFillViewport(true);
+        bar.setBackgroundColor(Orion.NIGHT);
+        bar.addView(line);
+        return bar;
+    }
+
+    /** Shown only while a gamepad is the thing in use; a touch puts it away. */
+    private void showHints() {
+        if (hintBar == null) return;
+        boolean on = padUsed && Gamepads.hints(this);
+        hintBar.setVisibility(on ? View.VISIBLE : View.GONE);
+        page.setPadding(0, 0, 0, on ? dp(40) : 0);
+        if (floatingNav != null) floatingNav.setTranslationY(on ? -dp(40) : 0);
+    }
+
+    private void usePad(boolean using) {
+        if (using == padUsed) return;
+        padUsed = using;
+        showHints();
+    }
+
+    @Override public boolean dispatchTouchEvent(MotionEvent e) {
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) usePad(false);
+        return super.dispatchTouchEvent(e);
+    }
+
+    /** LT / RT arrive as buttons on some pads and as axes on others; one pull counts once. */
+    private void trigger(int side, boolean down) {
+        if (down == triggerHeld[side]) return;
+        triggerHeld[side] = down;
+        if (!down || overlay != null || destination != NavBar.GAMES) return;
+        filter = (filter + (side == 1 ? 1 : 2)) % 3;
+        rebuild();
+    }
+
+    @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {
+        if ((e.getSource() & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK) {
+            float left = Math.max(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE));
+            float right = Math.max(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS));
+            if (left > 0.5f || right > 0.5f || Math.abs(e.getAxisValue(MotionEvent.AXIS_X)) > 0.5f
+                    || Math.abs(e.getAxisValue(MotionEvent.AXIS_Y)) > 0.5f) usePad(true);
+            trigger(0, left > 0.5f);
+            trigger(1, right > 0.5f);
+        }
+        return super.dispatchGenericMotionEvent(e);
+    }
+
+    /** Select, back, X play, Y add a game, menu, shoulders switch section, triggers switch the library filter. */
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
         int k = e.getKeyCode();
         boolean press = e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0;
-        if (k == KeyEvent.KEYCODE_BUTTON_A) {
+        if (Gamepads.isController(e.getDevice())) usePad(true);
+        if (k == Gamepads.selectKey(this)) {
             View f = getCurrentFocus();
             if (press && f != null) f.performClick();
             return true;
         }
-        if (k == KeyEvent.KEYCODE_BUTTON_B) { if (press) onBackPressed(); return true; }
+        if (k == Gamepads.backKey(this)) { if (press) onBackPressed(); return true; }
+        if (k == KeyEvent.KEYCODE_BUTTON_L2 || k == KeyEvent.KEYCODE_BUTTON_R2) {
+            trigger(k == KeyEvent.KEYCODE_BUTTON_L2 ? 0 : 1, e.getAction() == KeyEvent.ACTION_DOWN);
+            return true;
+        }
         if (overlay != null) return super.dispatchKeyEvent(e);
         if (k == KeyEvent.KEYCODE_BUTTON_L1 || k == KeyEvent.KEYCODE_BUTTON_R1) {
             if (press) go((destination + (k == KeyEvent.KEYCODE_BUTTON_R1 ? 1 : 2)) % 3);
@@ -1140,7 +1276,7 @@ public class HomeActivity extends Activity {
             return true;
         }
         if (k == KeyEvent.KEYCODE_BUTTON_Y) { if (press) showAddSheet(); return true; }
-        if (k == KeyEvent.KEYCODE_BUTTON_X) { if (press) openGame(0); return true; }
+        if (k == KeyEvent.KEYCODE_BUTTON_X) { if (press) playOrAdd(); return true; }
         return super.dispatchKeyEvent(e);
     }
 

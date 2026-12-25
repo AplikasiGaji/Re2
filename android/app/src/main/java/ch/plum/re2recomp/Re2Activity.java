@@ -328,8 +328,36 @@ public class Re2Activity extends SDLActivity {
                 mSurface.setLayoutParams(new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
                 mSurface.getHolder().setFixedSize(sw, sh);
                 nativeSetenv("W64_RENDER_SIZE", sw + "x" + sh);
+                renderW = sw;
+                renderH = sh;
             }
         }
+    }
+
+    /* The game's picture stays landscape. Turning the phone only changes where it sits on screen. */
+    private int renderW, renderH;
+
+    /** SDL asks for its own orientation; the player's rotation setting wins. */
+    @Override public void setOrientationBis(int w, int h, boolean resizable, String hint) { Look.rotate(this); }
+
+    @Override public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        fitPicture();
+    }
+
+    @SuppressWarnings("deprecation")
+    private void fitPicture() {
+        if (mSurface == null || Look.prefs(this).getInt(Look.PREF_ROTATION, 2) == 2) return;
+        DisplayMetrics dm = new DisplayMetrics();
+        getWindowManager().getDefaultDisplay().getRealMetrics(dm);
+        int w = renderW > 0 ? renderW : Math.max(dm.widthPixels, dm.heightPixels);
+        int h = renderH > 0 ? renderH : Math.min(dm.widthPixels, dm.heightPixels);
+        mSurface.getHolder().setFixedSize(w, h);
+        boolean tall = dm.heightPixels > dm.widthPixels;
+        RelativeLayout.LayoutParams p = new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                tall ? Math.round((float) dm.widthPixels * h / w) : ViewGroup.LayoutParams.MATCH_PARENT);
+        p.addRule(RelativeLayout.CENTER_IN_PARENT);
+        mSurface.setLayoutParams(p);
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
@@ -367,6 +395,8 @@ public class Re2Activity extends SDLActivity {
 
     @Override protected void onResume() {
         super.onResume();
+        Look.rotate(this);
+        fitPicture();
         if (gyro != null) gyro.start();
     }
 
