@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_hud">HUD</string>
+    <string name="set_updates">Versi dan pembaruan</string>
+    <string name="set_find">Cari pengaturan</string>
+    <string name="hud_over">HUD di atas game</string>
+    <string name="hud_over_desc">Geser dengan jari saat bermain; ketuk untuk membuka pengaturannya.</string>
+    <string name="hud_layout">Tata letak</string>
+    <string name="hud_layout_line">Satu baris</string>
+    <string name="hud_layout_panel">Panel</string>
+    <string name="hud_layout_fps">FPS saja</string>
+    <string name="hud_size">Ukuran HUD</string>
+    <string name="hud_opacity">Opasitas HUD</string>
+    <string name="hud_background">Latar di bawah HUD</string>
+    <string name="hud_background_desc">Tanpa latar hanya angka yang tampil, dengan garis tepi gelap agar terbaca di gambar terang.</string>
+    <string name="hud_lock">Kunci HUD</string>
+    <string name="hud_lock_desc">Tidak bisa tergeser tanpa sengaja, dan sentuhan diteruskan ke game.</string>
+    <string name="hud_reset_place">Kembalikan HUD ke sudutnya</string>
+    <string name="up_new">Versi baru tersedia, %1$s. Anda memakai %2$s (build %3$d).</string>
+    <string name="up_more">Perubahan lainnya: %1$d</string>
+    <string name="up_later">Nanti</string>
+    <string name="up_update">Perbarui</string>
+    <string name="up_allow">Izinkan pemasangan dari aplikasi ini, lalu ketuk Perbarui lagi.</string>
+    <string name="up_downloading">Mengunduh %1$d%%</string>
+    <string name="up_damaged">Unduhan tidak lengkap atau rusak</string>
+    <string name="up_failed">Pembaruan gagal: %1$s</string>
+    <string name="up_checking">Memeriksa…</string>
+    <string name="up_check_failed">Gagal memeriksa: %1$s</string>
+    <string name="up_available">%1$s tersedia</string>
+    <string name="up_never">Belum diperiksa</string>
+    <string name="up_latest">Versi terbaru · diperiksa pukul %1$s</string>
+    <string name="up_see">Lihat pembaruan (%1$s)</string>
+    <string name="up_channel">Saluran pembaruan</string>
+    <string name="up_stable">Stabil</string>
+    <string name="up_testing">Uji coba</string>
+    <string name="up_stable_desc">Hanya versi yang sudah dicoba.</string>
+    <string name="up_testing_desc">Termasuk versi yang masih diuji.</string>
+    <string name="up_at_start">Periksa saat dibuka</string>
+    <string name="up_at_start_desc">Versi baru ditawarkan sekali; tidak ada yang diunduh tanpa persetujuan Anda.</string>
+    <string name="up_source">Versi baru berasal dari halaman GitHub proyek; setiap unduhan diperiksa sebelum dipasang Android.</string>
+    <string-array name="set_keywords">
+        <item>tema warna rotasi salju</item>
+        <item>hud fps ukuran opasitas</item>
+        <item>gamepad sentuh kontrol</item>
+        <item>driver vulkan turnip lossless</item>
+        <item>pustaka sampul trailer</item>
+        <item>bahasa</item>
+        <item>update pembaruan versi</item>
+        <item>tentang log mod</item>
+    </string-array>
+</resources>
