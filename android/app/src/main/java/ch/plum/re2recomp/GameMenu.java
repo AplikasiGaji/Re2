@@ -29,7 +29,7 @@ import ch.plum.re2recomp.hud.PowerPlan;
  * Everything but resolution and graphics preset applies at once and is remembered.
  */
 final class GameMenu extends FrameLayout {
-    enum Page { MAIN, DISPLAY, COLOUR, FRAMES, HUD, POWER, CONTROLS, FRAMEGEN }
+    enum Page { MAIN, DISPLAY, COLOUR, FRAMES, HUD, POWER, CONTROLS, FRAMEGEN, SKIP }
 
     private final Re2Activity game;
     private final SharedPreferences prefs;
@@ -108,6 +108,7 @@ final class GameMenu extends FrameLayout {
             case POWER: power(c); break;
             case CONTROLS: controls(c); break;
             case FRAMEGEN: frameGen(c); break;
+            case SKIP: skip(c); break;
         }
     }
 
@@ -135,16 +136,39 @@ final class GameMenu extends FrameLayout {
             case POWER: return game.getString(R.string.o_power);
             case CONTROLS: return game.getString(R.string.o_touch_controls);
             case FRAMEGEN: return game.getString(R.string.fg_title);
+            case SKIP: return game.getString(R.string.skip_title);
             default: return game.getString(R.string.app_name);
         }
     }
 
     private void add(View v, int topDp) { body.addView(v, Orion.stack(game, topDp)); }
 
+    // ---- skip cutscene ----------------------------------------------------------------------------------------
+
+    private void skip(Context c) {
+        LinearLayout g = Orion.group(c, null);
+        int[] speeds = { 2, 4, 8 };
+        int now = prefs.getInt(Re2Activity.PREF_SKIP_SPEED, 4);
+        g.addView(Orion.segmented(c, new String[] { "2×", "4×", "8×" }, now == 2 ? 0 : now == 8 ? 2 : 1, i -> {
+            prefs.edit().putInt(Re2Activity.PREF_SKIP_SPEED, speeds[i]).apply();
+            game.setSkipping(game.isSkipping());
+        }), withMargin(c, 8, 8, 8, 8));
+        g.addView(Orion.switchRow(c, c.getString(R.string.skip_now), c.getString(R.string.skip_note), game.isSkipping(),
+                game::setSkipping).view);
+        g.addView(Orion.switchRow(c, c.getString(R.string.skip_button), c.getString(R.string.skip_button_note),
+                prefs.getBoolean(Re2Activity.PREF_SKIP_BUTTON, true), on -> {
+                    prefs.edit().putBoolean(Re2Activity.PREF_SKIP_BUTTON, on).apply();
+                    game.updateSkipButton();
+                }).view);
+        add(g, 2);
+    }
+
     // ---- main -------------------------------------------------------------------------------------------------
 
     private void main(Context c) {
         LinearLayout g = Orion.group(c, null);
+        g.addView(Orion.row(c, c.getString(R.string.skip_title), null,
+                c.getString(game.isSkipping() ? R.string.o_on : R.string.o_off), chevron(c), () -> open(Page.SKIP)).view);
         g.addView(Orion.row(c, c.getString(R.string.o_display), null, null, chevron(c), () -> open(Page.DISPLAY)).view);
         g.addView(Orion.row(c, c.getString(R.string.fg_title), null, frameGenSummary(c), chevron(c), () -> open(Page.FRAMEGEN)).view);
         g.addView(Orion.row(c, c.getString(R.string.o_hud), null, hudSummary(c), chevron(c), () -> open(Page.HUD)).view);

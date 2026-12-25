@@ -160,6 +160,7 @@ public class Re2Activity extends SDLActivity {
     static native void nativeKey(int vk, boolean down);
     static native long[] nativeBootStats();
     static native void nativeSetFpsLimit(int fps);
+    static native void nativeSetGameSpeed(int speed);
     static native int nativeGetFpsLimit();
     static native long[] nativePresentStamps(long since);
     static native void nativeSetFrameGen(int multiplier, int flow, boolean light);
@@ -402,6 +403,7 @@ public class Re2Activity extends SDLActivity {
 
     @Override protected void onPause() {
         if (gyro != null) gyro.stop();
+        if (skipping) setSkipping(false);     // never come back into a sped-up game
         super.onPause();
     }
 
@@ -453,6 +455,26 @@ public class Re2Activity extends SDLActivity {
         bp.topMargin = top;
         mLayout.addView(b, bp);
 
+        skipPrefs = prefs;
+        skipButton = Orion.text(this, "", 14, 0xFFFFFFFF, true);
+        skipButton.setGravity(android.view.Gravity.CENTER);
+        skipButton.setOnClickListener(v -> setSkipping(!skipping));
+        RelativeLayout.LayoutParams sp = new RelativeLayout.LayoutParams(Orion.dp(this, 64), Orion.dp(this, 40));
+        sp.addRule(RelativeLayout.ALIGN_PARENT_LEFT);
+        sp.leftMargin = Orion.dp(this, 10);
+        sp.topMargin = top + Orion.dp(this, 50);
+        mLayout.addView(skipButton, sp);
+        cutButton = Orion.text(this, "⏭ SKIP", 13, 0xFFFFFFFF, true);
+        cutButton.setGravity(android.view.Gravity.CENTER);
+        cutButton.setBackground(Orion.pill(0x80000000, 0x40FFFFFF, 12, this));
+        cutButton.setOnClickListener(v -> skipScene());
+        RelativeLayout.LayoutParams cp = new RelativeLayout.LayoutParams(Orion.dp(this, 64), Orion.dp(this, 40));
+        cp.addRule(RelativeLayout.ALIGN_PARENT_LEFT);
+        cp.leftMargin = Orion.dp(this, 10);
+        cp.topMargin = top + Orion.dp(this, 100);
+        mLayout.addView(cutButton, cp);
+        updateSkipButton();
+
         menu = new GameMenu(this, prefs);
         snowView = new SnowView(this);
         snowView.setVisibility(View.GONE);
@@ -486,12 +508,51 @@ public class Re2Activity extends SDLActivity {
 
     void toggleMenu() {
         if (menu == null) return;
-        if (menu.isOpen()) menu.close(); else { menuButton.setVisibility(View.GONE); menu.open(GameMenu.Page.MAIN); snowView.setVisibility(View.VISIBLE); }
+        if (menu.isOpen()) menu.close(); else { menuButton.setVisibility(View.GONE); menu.open(GameMenu.Page.MAIN); snowView.setVisibility(View.VISIBLE); updateSkipButton(); }
     }
 
-    void menuClosed() { if (snowView != null) snowView.setVisibility(View.GONE); if (menuButton != null) menuButton.setVisibility(View.VISIBLE); }
+    void menuClosed() { if (snowView != null) snowView.setVisibility(View.GONE); if (menuButton != null) menuButton.setVisibility(View.VISIBLE); updateSkipButton(); }
 
     void quitToLauncher() { finish(); }
+
+    // ---- skip cutscene: the game's clock runs faster while this is on -----------------------------------------
+
+    static final String PREF_SKIP_SPEED = "skip_speed", PREF_SKIP_BUTTON = "skip_button";
+    private TextView skipButton, cutButton;
+    private boolean skipping;
+    private SharedPreferences skipPrefs;       // the same store the game menu writes
+
+    boolean isSkipping() { return skipping; }
+
+    void setSkipping(boolean on) {
+        skipping = on;
+        try {
+            nativeSetGameSpeed(on ? skipPrefs.getInt(PREF_SKIP_SPEED, 4) : 1);
+        } catch (UnsatisfiedLinkError e) {
+            skipping = false;
+        }
+        updateSkipButton();
+    }
+
+    /** The game's own skip lives in its pause menu: stop fast-forwarding and open that menu. */
+    void skipScene() {
+        if (skipping) setSkipping(false);
+        try {
+            nativeKey(0x1B /* VK_ESCAPE */, true);
+        } catch (UnsatisfiedLinkError e) {
+            return;
+        }
+        bootHandler.postDelayed(() -> nativeKey(0x1B, false), 150);
+    }
+
+    void updateSkipButton() {
+        if (skipButton == null) return;
+        skipButton.setText("▶▶ " + skipPrefs.getInt(PREF_SKIP_SPEED, 4) + "×");
+        skipButton.setBackground(Orion.pill(skipping ? 0xE6D32F2F : 0x80000000, 0x40FFFFFF, 12, this));
+        boolean shown = skipPrefs.getBoolean(PREF_SKIP_BUTTON, true) && (menu == null || !menu.isOpen());
+        skipButton.setVisibility(shown ? View.VISIBLE : View.GONE);
+        if (cutButton != null) cutButton.setVisibility(shown ? View.VISIBLE : View.GONE);
+    }
 
     HudSettings hudSettings() { return hudSettings; }
 
