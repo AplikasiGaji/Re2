@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="set_hud">HUD</string>
+    <string name="set_updates">Version and updates</string>
+    <string name="set_find">Find a setting</string>
+    <string name="hud_over">HUD over the game</string>
+    <string name="hud_over_desc">Drag it with a finger while you play; a tap on it opens its settings.</string>
+    <string name="hud_layout">Layout</string>
+    <string name="hud_layout_line">In one line</string>
+    <string name="hud_layout_panel">Panel</string>
+    <string name="hud_layout_fps">FPS only</string>
+    <string name="hud_size">HUD size</string>
+    <string name="hud_opacity">HUD opacity</string>
+    <string name="hud_background">Background under the HUD</string>
+    <string name="hud_background_desc">Without it only the figures stay, with a dark outline so that they can be read on a light picture.</string>
+    <string name="hud_lock">Lock the HUD</string>
+    <string name="hud_lock_desc">It cannot be moved by accident, and touches go through it to the game.</string>
+    <string name="hud_reset_place">Put the HUD back in its corner</string>
+    <string name="up_new">A new version is out, %1$s. You have %2$s (build %3$d).</string>
+    <string name="up_more">More changes: %1$d</string>
+    <string name="up_later">Not now</string>
+    <string name="up_update">Update</string>
+    <string name="up_allow">Allow installing from this app, then tap Update again.</string>
+    <string name="up_downloading">Downloading %1$d%%</string>
+    <string name="up_damaged">The download is incomplete or damaged</string>
+    <string name="up_failed">Update failed: %1$s</string>
+    <string name="up_checking">Checking…</string>
+    <string name="up_check_failed">Check failed: %1$s</string>
+    <string name="up_available">%1$s is available</string>
+    <string name="up_never">Not checked yet</string>
+    <string name="up_latest">Latest version · checked at %1$s</string>
+    <string name="up_see">See the update (%1$s)</string>
+    <string name="up_channel">Update channel</string>
+    <string name="up_stable">Stable</string>
+    <string name="up_testing">Testing</string>
+    <string name="up_stable_desc">Only versions that have already been tried.</string>
+    <string name="up_testing_desc">Also versions that are still being tried.</string>
+    <string name="up_at_start">Check at start</string>
+    <string name="up_at_start_desc">A new version is offered once; nothing is downloaded without you.</string>
+    <string name="up_source">New versions come from the project\'s page on GitHub; each download is checked before Android installs it.</string>
+    <string-array name="set_keywords">
+        <item>theme color rotation snow</item>
+        <item>hud fps overlay size opacity</item>
+        <item>gamepad touch controls</item>
+        <item>driver vulkan turnip lossless frame</item>
+        <item>library cover trailer</item>
+        <item>language</item>
+        <item>update version</item>
+        <item>about log mods</item>
+    </string-array>
+</resources>
