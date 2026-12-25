@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.14
+
+- Update sheet when the app opens, with the changes and the download size; "Version and updates" page with Stable/Testing channels.
+- HUD settings in the launcher (layout, size, opacity, background, lock); the HUD can be dragged and tapped.
+- Theme previews, named colours and two-pane settings with search (layout adapted from Machlator, MIT).
+
 ## Unreleased
 
 - New GameHub-style library screen with the game trailers; settings in the same glass style.

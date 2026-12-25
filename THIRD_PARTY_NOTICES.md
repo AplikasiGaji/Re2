@@ -61,3 +61,7 @@ Reads ZIP and RAR data packs. https://github.com/omicronapps/7-Zip-JBinding-4And
 ## win-fg
 
 Frame generation layer by The412Banner, MIT, https://github.com/The412Banner/win-fg (built from source, tag v0.3.0). Its optical flow adapts AMD FidelityFX FSR3 (MIT).
+
+## Machlator
+
+The update sheet and the settings layout are adapted from Machlator (MIT, Copyright (c) 2026 K1rAQu and the CyPort-Android contributors). Licence text: `android/app/src/main/assets/licenses/Machlator-MIT.txt`.
