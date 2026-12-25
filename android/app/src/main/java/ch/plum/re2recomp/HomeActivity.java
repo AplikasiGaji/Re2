@@ -83,6 +83,7 @@ public class HomeActivity extends Activity {
     private final Runnable startTrailer = this::startTrailer;
     private int selected, destination = NavBar.GAMES, filter, coverGame, exportGame;
     private int subPage = SubPages.NONE;
+    private int section = -1;            // the settings category that is open
     private boolean padUsed;
     private final boolean[] triggerHeld = new boolean[2];
     private final android.util.SparseArray<String> pads = new android.util.SparseArray<>();
@@ -110,6 +111,7 @@ public class HomeActivity extends Activity {
         if (b != null) {
             destination = b.getInt("destination", NavBar.GAMES);
             subPage = b.getInt("subPage");
+            section = b.getInt("section", -1);
             coverGame = b.getInt("coverGame");
             exportGame = b.getInt("exportGame");
         }
@@ -118,13 +120,17 @@ public class HomeActivity extends Activity {
         build();
         GamepadFocus.attach(this);
         for (int i = 0; i < IDS.length; i++) loadCover(i);
-        if (b == null) Splash.show(this);
+        if (b == null) {
+            Splash.show(this);
+            Updater.offerAtStart(this);
+        }
     }
 
     @Override protected void onSaveInstanceState(Bundle b) {
         super.onSaveInstanceState(b);
         b.putInt("destination", destination);
         b.putInt("subPage", subPage);
+        b.putInt("section", section);
         b.putInt("coverGame", coverGame);
         b.putInt("exportGame", exportGame);
     }
@@ -188,10 +194,14 @@ public class HomeActivity extends Activity {
         getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Orion.NIGHT));
         ScrollView old = root.findViewWithTag("scroll");
         int y = old == null ? 0 : old.getScrollY();
+        ScrollView oldList = root.findViewWithTag("list");
+        int listY = oldList == null ? 0 : oldList.getScrollY();
         overlay = null;
         build();
         ScrollView now = root.findViewWithTag("scroll");
         if (now != null) now.post(() -> now.scrollTo(0, y));
+        ScrollView list = root.findViewWithTag("list");
+        if (list != null) list.post(() -> list.scrollTo(0, listY));
         if (resumed) ui.postDelayed(startTrailer, 500);
     }
 
@@ -225,11 +235,9 @@ public class HomeActivity extends Activity {
         else if (destination == NavBar.DOWNLOADS) downloads(content);
         else if (subPage == SubPages.GAMEPAD) SubPages.gamepad(this, content);
         else if (subPage == SubPages.ABOUT) SubPages.about(this, content);
-        else {
-            content.addView(text(getString(R.string.nav_settings), landscape() ? 28 : 24, Orion.INK, true));
-            if (rail && getResources().getConfiguration().screenWidthDp >= 640) settingsColumns(content);
-            else SettingsPage.build(this, content);
-        }
+        else if (twoPanes()) SettingsPage.section(this, content, Math.max(0, section), false);
+        else if (section >= 0) SettingsPage.section(this, content, section, true);
+        else SettingsPage.list(this, content, -1);
 
         LinearLayout nav = NavBar.make(this, destination, rail, !fixed, navFrom, this::go);
         navFrom = destination;
@@ -238,6 +246,7 @@ public class HomeActivity extends Activity {
             side_.gravity = Gravity.CENTER_VERTICAL;
             if (!fixed) side_.setMargins(dp(12), dp(12), 0, dp(12));
             page.addView(nav, side_);
+            if (destination == NavBar.SETTINGS && subPage == SubPages.NONE && twoPanes()) addSettingsList(fixed);
             page.addView(scroll, new LinearLayout.LayoutParams(0, -1, 1));
         } else {
             page.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -265,29 +274,41 @@ public class HomeActivity extends Activity {
 
     private int navFrom = NavBar.GAMES;
 
-    /** The settings groups side by side on a wide screen. */
-    private void settingsColumns(LinearLayout content) {
-        LinearLayout all = column();
-        SettingsPage.build(this, all);
-        LinearLayout both = row();
-        both.setGravity(Gravity.TOP);
-        LinearLayout left = column(), right = column();
-        int count = all.getChildCount();
-        for (int i = 0; i < count; i++) {
-            View v = all.getChildAt(0);
-            all.removeViewAt(0);
-            (i < (count + 1) / 2 - 1 ? left : right).addView(v);
-        }
-        both.addView(left, new LinearLayout.LayoutParams(0, -2, 1));
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -2, 1);
-        p.leftMargin = dp(12);
-        both.addView(right, p);
-        content.addView(both, lp(-1, -2));
+    /** Wide screens show the list of settings and one category side by side. */
+    private boolean twoPanes() {
+        return landscape() && getResources().getConfiguration().screenWidthDp >= 640;
+    }
+
+    private void addSettingsList(boolean fixed) {
+        ScrollView scroll = new ScrollView(this);
+        scroll.setTag("list");
+        scroll.setVerticalScrollBarEnabled(false);
+        LinearLayout list = column();
+        list.setPadding(dp(16), dp(14), dp(12), dp(fixed ? 16 : 44));
+        SettingsPage.list(this, list, Math.max(0, section));
+        scroll.addView(list);
+        page.addView(scroll, new LinearLayout.LayoutParams(0, -1, 0.72f));
+        View line = new View(this);
+        line.setBackgroundColor(Orion.HAIRLINE);
+        page.addView(line, lp(dp(1), -1));
+    }
+
+    /** A finished update check redraws the settings, but never under an open sheet. */
+    void refreshSettings() {
+        if (overlay == null && destination == NavBar.SETTINGS) rebuild();
+    }
+
+    void openSection(int to) {
+        section = to;
+        rebuild();
+        ScrollView scroll = root.findViewWithTag("scroll");
+        if (scroll != null) scroll.post(() -> scroll.scrollTo(0, 0));
     }
 
     private void go(int to) {
         if (to == destination) {
             if (subPage != SubPages.NONE) openPage(SubPages.NONE);
+            else if (section >= 0 && !twoPanes()) openSection(-1);
             return;
         }
         subPage = SubPages.NONE;
@@ -1175,6 +1196,7 @@ public class HomeActivity extends Activity {
         if (job != null) job.cancelled = true;
         else if (overlay != null) dismiss();
         else if (subPage != SubPages.NONE) openPage(SubPages.NONE);
+        else if (destination == NavBar.SETTINGS && section >= 0 && !twoPanes()) openSection(-1);
         else if (destination != NavBar.GAMES) go(NavBar.GAMES);
         else super.onBackPressed();
     }

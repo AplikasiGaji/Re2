@@ -19,7 +19,7 @@ import java.util.Scanner;
 /** The Gamepad and About pages that open from Settings. */
 final class SubPages {
     static final int NONE = 0, GAMEPAD = 1, ABOUT = 2;
-    private static final String PROJECT = "https://github.com/AplikasiGaji/Re2";
+    private static final String PROJECT = "https://github.com/OsirisQwr/Re2";
 
     private SubPages() {}
 
@@ -104,7 +104,7 @@ final class SubPages {
         return p;
     }
 
-    private static android.view.View choice(HomeActivity a, int title, String detail, String[] options, int now,
+    static android.view.View choice(HomeActivity a, int title, String detail, String[] options, int now,
                                             Orion.Change<Integer> pick) {
         Orion.Row row = Orion.row(a, a.getString(title), detail, options[now] + "  ▾", null, null);
         Orion.press(row.view, 0, 0, 14);
@@ -137,7 +137,7 @@ final class SubPages {
         add(a, into, device);
 
         LinearLayout links = Orion.group(a, null);
-        links.addView(Orion.row(a, a.getString(R.string.about_project), "github.com/AplikasiGaji/Re2", "›", null,
+        links.addView(Orion.row(a, a.getString(R.string.about_project), "github.com/OsirisQwr/Re2", "›", null,
                 () -> open(a, PROJECT)).view);
         links.addView(Orion.row(a, a.getString(R.string.about_report), null, "›", null,
                 () -> open(a, PROJECT + "/issues")).view);

@@ -386,8 +386,15 @@ final class GameMenu extends FrameLayout {
         TextView cap = Orion.text(c, c.getString(R.string.o_position), 13, Orion.INK_SOFT, false);
         cap.setPadding(Orion.dp(c, 6), 0, 0, 0);
         add(cap, 12);
-        add(Orion.segmented(c, cl, ci, i -> game.setHud(game.hudSettings().copy(game.hudSettings().getStyle(), corners[i],
-                game.hudSettings().getBacking(), game.hudSettings().getScale(), game.hudSettings().getItems()))), 4);
+        add(Orion.segmented(c, cl, ci, i -> {
+            game.resetHudPlace();
+            game.setHud(game.hudSettings().copy(game.hudSettings().getStyle(), corners[i],
+                    game.hudSettings().getBacking(), game.hudSettings().getScale(), game.hudSettings().getItems()));
+        }), 4);
+        LinearLayout lock = Orion.group(c, null);
+        lock.addView(Orion.switchRow(c, c.getString(R.string.hud_lock), c.getString(R.string.hud_lock_desc),
+                game.hudLocked(), game::setHudLocked).view);
+        add(lock, 10);
 
         int backing = Math.round(s.getBacking() * 100);
         LinearLayout bs = Orion.slider(c, c.getString(R.string.o_backing), backing + " %", 20, backing / 5, null, null);

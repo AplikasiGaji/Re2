@@ -441,6 +441,15 @@ public class Re2Activity extends SDLActivity {
             return new float[] { fgAsked < 2 ? 1 : 3, 0, 0, 0, 0 };
         });
         hudSettings.applyTo(hudView);
+        HudExtras.apply(prefs, hudView);
+        hudView.setOnMoved((x, y) -> {
+            gamePrefs.edit().putFloat(HudExtras.X, x).putFloat(HudExtras.Y, y).apply();
+            return Unit.INSTANCE;
+        });
+        hudView.setOnTap(() -> {
+            openHudMenu();
+            return Unit.INSTANCE;
+        });
         mLayout.addView(hudView,
                 new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
@@ -509,6 +518,27 @@ public class Re2Activity extends SDLActivity {
     void toggleMenu() {
         if (menu == null) return;
         if (menu.isOpen()) menu.close(); else { menuButton.setVisibility(View.GONE); menu.open(GameMenu.Page.MAIN); snowView.setVisibility(View.VISIBLE); updateSkipButton(); }
+    }
+
+    /** A tap on the HUD opens its page of the game menu. */
+    private void openHudMenu() {
+        if (menu == null || menu.isOpen()) return;
+        menuButton.setVisibility(View.GONE);
+        menu.open(GameMenu.Page.HUD);
+        snowView.setVisibility(View.VISIBLE);
+        updateSkipButton();
+    }
+
+    void resetHudPlace() {
+        HudExtras.resetPlace(gamePrefs);
+        hudView.moveTo(-1f, -1f);
+    }
+
+    boolean hudLocked() { return gamePrefs.getBoolean(HudExtras.LOCKED, false); }
+
+    void setHudLocked(boolean on) {
+        gamePrefs.edit().putBoolean(HudExtras.LOCKED, on).apply();
+        hudView.setLocked(on);
     }
 
     void menuClosed() { if (snowView != null) snowView.setVisibility(View.GONE); if (menuButton != null) menuButton.setVisibility(View.VISIBLE); updateSkipButton(); }
