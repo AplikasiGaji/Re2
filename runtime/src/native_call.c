@@ -26,7 +26,15 @@ int32_t hp_d3d11_create_device(void *adapter, uint32_t driver, uint32_t flags, c
                                uint32_t sdk, void **device, void *level, void **context);
 int32_t hp_dxgi_create_factory(uint32_t flags, const void *riid, void **out);
 
-enum { NK_UNKNOWN = 0, NK_GENERIC, NK_CLEAR_DSV, NK_SET_MINLOD, NK_GET_MINLOD, NK_PRESENT, NK_PRESENT1, NK_CREATE_SC, NK_CREATE_SC_HWND, NK_RESIZE_BUFFERS, NK_REG4, NK_REG8, NK_DESC_FIRST = 16 };
+enum { NK_UNKNOWN = 0, NK_GENERIC, NK_CLEAR_DSV, NK_SET_MINLOD, NK_GET_MINLOD, NK_PRESENT, NK_PRESENT1, NK_CREATE_SC, NK_CREATE_SC_HWND, NK_RESIZE_BUFFERS, NK_REG4, NK_REG8,
+       NK_D12_FENCE_EVENT, NK_D12_CLEAR_DSV, NK_D12_DEPTH_BOUNDS, NK_D12_MULTI_FENCE, NK_DESC_FIRST = 16 };
+
+/* runtime/src/d3d12.c */
+int32_t hp_d3d12_set_event(uint64_t fn, void *fence, uint64_t value, uint64_t guest_event);
+int32_t hp_d3d12_set_event_multi(uint64_t fn, void *dev, void *fences, const void *values, uint32_t n, uint32_t flags,
+                                 uint64_t guest_event);
+int hp_d3d12_create_swapchain(void *factory, void *device, void *hwnd, const void *desc, const void *desc1,
+                              const void *fsdesc, void **out, int32_t *result);   /* gfx/hp_d3d12.cpp */
 
 /* ---- the native image: code range (call targets) and whole range (vtables) ---- */
 static uint64_t g_code_lo, g_code_hi, g_img_lo, g_img_hi;
@@ -89,6 +97,27 @@ int w64_native_image(uint64_t va) { if (!g_code_hi) range_init(); return va >= g
 static struct { uint64_t key; int kind; } g_kinds[1 << KBITS];
 static pthread_mutex_t g_kmu = PTHREAD_MUTEX_INITIALIZER;
 static __thread struct { uint64_t fn; int kind; } t_kcache[64];
+static void kind_store(uint64_t fn, int kind)
+{
+    pthread_mutex_lock(&g_kmu);
+    uint32_t h = (uint32_t)((fn * 0x9E3779B97F4A7C15ull) >> (64 - KBITS));
+    for (uint32_t k = 0; k < (1u << KBITS); k++, h = (h + 1) & ((1u << KBITS) - 1)) {
+        if (g_kinds[h].key == fn) break;
+        if (!g_kinds[h].key) {
+            g_kinds[h].kind = kind;
+            __atomic_store_n(&g_kinds[h].key, fn, __ATOMIC_RELEASE);
+            break;
+        }
+    }
+    pthread_mutex_unlock(&g_kmu);
+}
+/* vkd3d methods that need more than plain forwarding, by their vtable slot on a live object.
+ * Call before the guest can reach the object's siblings. */
+void w64_native_set_d3d12(void *obj, int slot, int what)
+{
+    static const int kinds[] = { NK_D12_FENCE_EVENT, NK_D12_CLEAR_DSV, NK_D12_DEPTH_BOUNDS, NK_D12_MULTI_FENCE };
+    kind_store((*(uint64_t **)obj)[slot], kinds[what]);
+}
 static int kind_of(CPU *c, uint64_t fn)
 {
     uint32_t ci = (uint32_t)((fn >> 4) ^ (fn >> 10)) & 63u;
@@ -104,17 +133,7 @@ static int kind_of(CPU *c, uint64_t fn)
     void *self = (void *)(uintptr_t)c->rcx;
     if (self && c->rcx > 0x10000 && w64_native_image(rd64(c->rcx))) kind = hp_native_classify(self, fn);
     if (kind <= 0) kind = NK_GENERIC;
-    pthread_mutex_lock(&g_kmu);
-    h = (uint32_t)((fn * 0x9E3779B97F4A7C15ull) >> (64 - KBITS));
-    for (uint32_t k = 0; k < (1u << KBITS); k++, h = (h + 1) & ((1u << KBITS) - 1)) {
-        if (g_kinds[h].key == fn) break;
-        if (!g_kinds[h].key) {
-            g_kinds[h].kind = kind;
-            __atomic_store_n(&g_kinds[h].key, fn, __ATOMIC_RELEASE);
-            break;
-        }
-    }
-    pthread_mutex_unlock(&g_kmu);
+    kind_store(fn, kind);
     t_kcache[ci].fn = fn; t_kcache[ci].kind = kind;
     if (kind != NK_GENERIC && w64_trace) w64_log("[native] %#llx kind %d", (unsigned long long)fn, kind);
     return kind;
@@ -185,6 +204,19 @@ void w64_native_call(CPU *c, uint64_t fn)
         c->xmm[0].u64[0] = 0; c->xmm[0].u64[1] = 0; c->xmm[0].f32[0] = r;
         break;
     }
+    case NK_D12_FENCE_EVENT:    /* (this, UINT64 value, HANDLE event) */
+        c->rax = (uint32_t)hp_d3d12_set_event(fn, AP(0), A(1), A(2));
+        break;
+    case NK_D12_MULTI_FENCE:    /* (this, fences, values, count, flags, HANDLE event) */
+        c->rax = (uint32_t)hp_d3d12_set_event_multi(fn, AP(0), AP(1), AP(2), AU(3), AU(4), A(5));
+        break;
+    case NK_D12_CLEAR_DSV:      /* (this, handle, flags, FLOAT depth, UINT8 stencil, count, rects) */
+        ((void (*)(void *, uint64_t, uint32_t, float, uint8_t, uint32_t, const void *))(uintptr_t)fn)(
+            AP(0), A(1), AU(2), c->xmm[3].f32[0], (uint8_t)A(4), AU(5), AP(6));
+        break;
+    case NK_D12_DEPTH_BOUNDS:   /* (this, FLOAT min, FLOAT max) */
+        ((void (*)(void *, float, float))(uintptr_t)fn)(AP(0), c->xmm[1].f32[0], c->xmm[2].f32[0]);
+        break;
     case NK_PRESENT:
     case NK_PRESENT1:
         c->rax = (uint64_t)(uint32_t)hp_native_present(kind, AP(0), fn, AU(1), AU(2), AP(3));
@@ -193,11 +225,25 @@ void w64_native_call(CPU *c, uint64_t fn)
         w64_log("[dxgi] CreateSwapChain %ux%u fmt %u, %u buffers, effect %u, flags %#x, windowed %u, hwnd %#llx",
                 rd32(A(2)), rd32(A(2) + 4), rd32(A(2) + 16), rd32(A(2) + 40), rd32(A(2) + 64), rd32(A(2) + 68), rd32(A(2) + 56),
                 (unsigned long long)rd64(A(2) + 48));
+        {
+            int32_t hr;
+            if (hp_d3d12_create_swapchain(AP(0), AP(1), NULL, AP(2), NULL, NULL, (void **)AP(3), &hr)) {
+                c->rax = (uint32_t)hr;
+                break;
+            }
+        }
         goto generic;
     case NK_CREATE_SC_HWND:     /* (this, device, hwnd, DXGI_SWAP_CHAIN_DESC1*, fullscreen desc*, output, out) */
         w64_log("[dxgi] CreateSwapChainForHwnd %#llx: %ux%u fmt %u, %u buffers, scaling %u, effect %u, flags %#x, fullscreen desc %s windowed %u",
                 (unsigned long long)A(2), rd32(A(3)), rd32(A(3) + 4), rd32(A(3) + 8), rd32(A(3) + 24), rd32(A(3) + 28),
                 rd32(A(3) + 32), rd32(A(3) + 40), A(4) ? "yes" : "no", A(4) ? rd32(A(4) + 16) : 1);
+        {
+            int32_t hr;
+            if (hp_d3d12_create_swapchain(AP(0), AP(1), AP(2), NULL, AP(3), AP(4), (void **)AP(6), &hr)) {
+                c->rax = (uint32_t)hr;
+                break;
+            }
+        }
         goto generic;
     case NK_RESIZE_BUFFERS:     /* (this, count, w, h, fmt, flags) */
         w64_log("[dxgi] ResizeBuffers(%u, %ux%u, fmt %u, flags %#x)", AU(1), AU(2), AU(3), AU(4), AU(5));

@@ -26,7 +26,7 @@ endif()
 file(GLOB RT_SOURCES CONFIGURE_DEPENDS ${ROOT}/runtime/src/*.c)
 add_library(main SHARED ${CMAKE_CURRENT_SOURCE_DIR}/android_main.c ${CMAKE_CURRENT_SOURCE_DIR}/vk_driver.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/lsfg_present.cpp
-    ${RT_SOURCES} ${ROOT}/runtime/include/eh64.c ${ROOT}/gfx/hp_d3d11.cpp)
+    ${RT_SOURCES} ${ROOT}/runtime/include/eh64.c ${ROOT}/gfx/hp_d3d11.cpp ${ROOT}/gfx/hp_d3d12.cpp)
 target_include_directories(main PRIVATE ${ROOT}/runtime/include ${ROOT}/runtime/src ${ROOT}/third_party/stb)
 if(W64_LAZY_JIT)
   target_compile_definitions(main PRIVATE W64_LAZY_JIT=1)

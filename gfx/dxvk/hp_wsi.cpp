@@ -120,6 +120,27 @@ void hp_wsi_host_display(void** dpy, unsigned long* win) {
     if (win) *win = (unsigned long)g_xwindow;
 }
 #endif
+// Surface for vkd3d-proton's swap chain (gfx/hp_d3d12.cpp). `gipa` is the custom driver's
+// vkGetInstanceProcAddr, or null for the system loader. Returns a VkResult.
+int hp_wsi_create_surface(void* instance, void* gipa, uint64_t* surface) {
+#ifdef __ANDROID__
+    std::lock_guard<std::mutex> l(g_mu);
+    if (!g_window) return VK_ERROR_SURFACE_LOST_KHR;
+    auto get = gipa ? reinterpret_cast<PFN_vkGetInstanceProcAddr>(gipa) : vkGetInstanceProcAddr;
+    auto vki = static_cast<VkInstance>(instance);
+    auto create = reinterpret_cast<PFN_vkCreateAndroidSurfaceKHR>(get(vki, "vkCreateAndroidSurfaceKHR"));
+    if (!create) return VK_ERROR_EXTENSION_NOT_PRESENT;
+    VkAndroidSurfaceCreateInfoKHR info{VK_STRUCTURE_TYPE_ANDROID_SURFACE_CREATE_INFO_KHR};
+    info.window = g_window;
+    VkSurfaceKHR s = VK_NULL_HANDLE;
+    VkResult vr = create(vki, &info, nullptr, &s);
+    *surface = (uint64_t)s;
+    return vr;
+#else
+    (void)instance; (void)gipa; (void)surface;   // the X11 host build has no D3D12
+    return VK_ERROR_EXTENSION_NOT_PRESENT;
+#endif
+}
 }  // extern "C"
 
 // ---- present gate ------------------------------------------------------------

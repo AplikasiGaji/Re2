@@ -12,3 +12,17 @@ index 1b56123..fd32ba4 100644
  #elif defined(__linux__)
  #define SONAME_LIBVULKAN "libvulkan.so.1"
  #define SONAME_D3D12CORE "libvkd3d-proton-d3d12core.so"
+diff --git a/libs/d3d12core/main.c b/libs/d3d12core/main.c
+index e0805f3..62cd9d5 100644
+--- a/libs/d3d12core/main.c
++++ b/libs/d3d12core/main.c
+@@ -501,6 +501,9 @@ static HRESULT vkd3d_create_instance_global(struct vkd3d_instance **out_instance
+         VK_KHR_SURFACE_EXTENSION_NAME,
+ #ifdef _WIN32
+         VK_KHR_WIN32_SURFACE_EXTENSION_NAME,
++#elif defined(__ANDROID__)
++        /* Android has no X11: the loader rejects VK_KHR_xcb_surface (vr -7). */
++        "VK_KHR_android_surface",
+ #else
+         /* TODO: We need to attempt to dlopen() native DXVK DXGI and handle this more gracefully. */
+         "VK_KHR_xcb_surface",

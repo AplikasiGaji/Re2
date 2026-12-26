@@ -29,6 +29,10 @@ o=build/host-lazy/rt/hp_d3d11.o
 if [ ! -f "$o" ] || [ gfx/hp_d3d11.cpp -nt "$o" ]; then
   clang++ -std=c++17 -O1 -g -w $DX -c gfx/hp_d3d11.cpp -o "$o"
 fi
+o=build/host-lazy/rt/hp_d3d12.o
+if [ ! -f "$o" ] || [ gfx/hp_d3d12.cpp -nt "$o" ]; then
+  clang++ -std=c++17 -O1 -g -w $DX -c gfx/hp_d3d12.cpp -o "$o"
+fi
 
 clang++ -o build/host-lazy/re2-lazy build/host-lazy/rt/*.o \
   jit/target/x86_64-unknown-linux-gnu/release/libre2jit.a \

@@ -1,3 +1,4 @@
+- RE4 (uji coba): perbaikan force close saat D3D12CreateDevice, DXGI swapchain D3D12 tersambung ke layar, event fence diteruskan ke game (belum tentu bisa dimainkan)
 - RE4: log lebih rinci untuk mencari penyebab crash (masih belum bisa dimainkan)
 - Uji coba RE4: bisa dicoba jalankan untuk mengambil log (belum bisa dimainkan, DirectX 12 belum tersambung)
 - Scan sekarang menemukan game Resident Evil 4 (baru bisa import, belum bisa dimainkan)
