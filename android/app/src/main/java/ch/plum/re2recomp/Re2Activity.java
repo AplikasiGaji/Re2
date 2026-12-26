@@ -291,7 +291,12 @@ public class Re2Activity extends SDLActivity {
 
         if ("re4".equals(gameId())) {
             String vkd3d = RuntimePacks.stageVkd3d(this, GameSlots.user(this, gameId()));
-            if (vkd3d != null) nativeSetenv("W64_VKD3D_DIR", vkd3d);
+            if (vkd3d != null) {
+                nativeSetenv("W64_VKD3D_DIR", vkd3d);
+                // Turnip on Adreno 8xx: render without tiling (advised by the A8xx driver builds).
+                // Set here because Mesa reads it once, when the first Vulkan instance is made.
+                nativeSetenv("TU_DEBUG", "sysmem");
+            }
         }
 
         /* Vulkan driver selection (Auto / Bundled Turnip / System / Custom .zip/.so) */

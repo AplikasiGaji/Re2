@@ -235,8 +235,8 @@ void w64_native_call(CPU *c, uint64_t fn)
         goto generic;
     case NK_CREATE_SC_HWND:     /* (this, device, hwnd, DXGI_SWAP_CHAIN_DESC1*, fullscreen desc*, output, out) */
         w64_log("[dxgi] CreateSwapChainForHwnd %#llx: %ux%u fmt %u, %u buffers, scaling %u, effect %u, flags %#x, fullscreen desc %s windowed %u",
-                (unsigned long long)A(2), rd32(A(3)), rd32(A(3) + 4), rd32(A(3) + 8), rd32(A(3) + 24), rd32(A(3) + 28),
-                rd32(A(3) + 32), rd32(A(3) + 40), A(4) ? "yes" : "no", A(4) ? rd32(A(4) + 16) : 1);
+                (unsigned long long)A(2), rd32(A(3)), rd32(A(3) + 4), rd32(A(3) + 8), rd32(A(3) + 28), rd32(A(3) + 32),
+                rd32(A(3) + 36), rd32(A(3) + 44), A(4) ? "yes" : "no", A(4) ? rd32(A(4) + 16) : 1);
         {
             int32_t hr;
             if (hp_d3d12_create_swapchain(AP(0), AP(1), AP(2), NULL, AP(3), AP(4), (void **)AP(6), &hr)) {

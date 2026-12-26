@@ -172,6 +172,51 @@ static void dump_vkd3d_log(void)
     if (!n) w64_log("[vkd3d] log is empty");
     fclose(f);
 }
+/* A black screen has no failing call: vkd3d presents and compiles on its own threads and only
+ * writes why to its log. Copy new warnings and errors into ours while the game runs, each kind of
+ * message once, 200 lines at most. */
+static void *follow_thread(void *arg)
+{
+    char *path = arg, line[512];
+    static uint32_t seen[200];
+    int n = 0;
+    FILE *f = NULL;
+    size_t len = 0;
+    while (n < 200) {
+        if (!f) f = fopen(path, "r");
+        int ch = f ? fgetc(f) : EOF;
+        if (ch == EOF) {                       /* wait for more; a half-written line stays in `line` */
+            if (f) clearerr(f);
+            usleep(500000);
+            continue;
+        }
+        if (ch != '\n') { if (len < sizeof line - 1) line[len++] = (char)ch; continue; }
+        line[len] = 0;
+        len = 0;
+        if (!strstr(line, ":err:") && !strstr(line, ":warn:") && !strstr(line, ":fixme:")
+                && !strstr(line, "wapchain") && !strstr(line, "swap_chain")) continue;
+        const char *msg = strchr(line, ':');   /* skip the thread id */
+        uint32_t h = 2166136261u;              /* numbers differ between repeats: leave them out */
+        for (const char *p = msg ? msg : line; *p; p++)
+            if (*p < '0' || *p > '9') h = (h ^ (uint8_t)*p) * 16777619u;
+        int i = 0;
+        while (i < n && seen[i] != h) i++;
+        if (i < n) continue;
+        seen[n++] = h;
+        w64_log("[vkd3d-live] %s", line);
+    }
+    if (f) fclose(f);
+    free(path);
+    return NULL;
+}
+static void follow_vkd3d_log(const char *path)
+{
+    pthread_t t;
+    char *copy = strdup(path);
+    if (copy && !pthread_create(&t, NULL, follow_thread, copy)) pthread_detach(t);
+    else free(copy);
+}
+
 /* FatalAppExit: vkd3d's last warnings and errors name the call that failed */
 void w64_d3d12_dump_log(void)
 {
@@ -187,6 +232,7 @@ static void load(void)
     unlink(logp);
     setenv("VKD3D_LOG_FILE", logp, 0);
     setenv("VKD3D_DEBUG", "warn", 0);
+    setenv("VKD3D_SHADER_DEBUG", "warn", 0);
     /* use the driver chosen in the launcher (needs the hook added by tools/build_vkd3d_android.sh) */
     void *gipa = re2GetCustomVulkanGipa ? re2GetCustomVulkanGipa() : NULL;
     if (gipa) {
@@ -208,6 +254,7 @@ static void load(void)
     vk.deser = (deser_fn)dlsym(h, "D3D12CreateRootSignatureDeserializer");
     vk.deserv = (deser_fn)dlsym(h, "D3D12CreateVersionedRootSignatureDeserializer");
     vk.create = (create_fn)dlsym(h, "D3D12CreateDevice");
+    follow_vkd3d_log(logp);
     w64_log("[d3d12] vkd3d-proton loaded from %s (create %s)", dir, vk.create ? "ok" : "MISSING");
 }
 
