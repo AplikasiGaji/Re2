@@ -494,6 +494,7 @@ typedef struct {
     uint32_t buf_len;
     mf_attr_kv_t kv[32];
     uint8_t wfx[24]; /* WAVEFORMATEX for IMFAudioMediaType::GetAudioFormat */
+    uint64_t async_cb; /* source reader: guest IMFSourceReaderCallback, 0 = synchronous reads */
 } mf_obj_t;
 
 static uint64_t g_mf_vt_attr[40];
@@ -587,13 +588,86 @@ static void mf_AddRef_(CPU *c)
     mf_obj_t *o = (mf_obj_t *)AP(0);
     RET(o ? (uint32_t)__atomic_add_fetch(&o->refs, 1, __ATOMIC_RELAXED) : 0);
 }
+/* ---- asynchronous source reader ----
+ * With MF_SOURCE_READER_ASYNC_CALLBACK, ReadSample returns at once with no outputs and the result
+ * arrives in IMFSourceReaderCallback::OnReadSample on another thread. Without that call the game
+ * waits for its movie forever (RE4: black screen, no more Present). One thread, in request order. */
+static const mf_guid_t MF_SOURCE_READER_ASYNC_CALLBACK_ =
+    { 0x1e3dbeac, 0xbb43, 0x4c35, { 0xb5,0x07,0xcd,0x64,0x44,0x64,0xc9,0x65 } };
+enum { MF_JOB_SAMPLE, MF_JOB_FLUSH, MF_JOB_RELEASE };
+typedef struct mf_job {
+    struct mf_job *next;
+    int what;
+    uint32_t stream, flags;
+    uint64_t cb, ts;
+    mf_obj_t *sample;
+} mf_job_t;
+static pthread_mutex_t g_mf_job_mu = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t g_mf_job_cv = PTHREAD_COND_INITIALIZER;
+static mf_job_t *g_mf_job_head, *g_mf_job_tail;
+static int g_mf_job_started;
+
+static void mf_unref_sample(mf_obj_t *s)
+{
+    if (s && __atomic_sub_fetch(&s->refs, 1, __ATOMIC_ACQ_REL) <= 0) free(s);
+}
+static uint64_t mf_cb_method(uint64_t cb, int slot) { return rd64(rd64(cb) + 8u * (unsigned)slot); }
+
+static void *mf_job_main(void *arg)
+{
+    (void)arg;
+    CPU *c = w64_cpu();
+    for (;;) {
+        pthread_mutex_lock(&g_mf_job_mu);
+        while (!g_mf_job_head) pthread_cond_wait(&g_mf_job_cv, &g_mf_job_mu);
+        mf_job_t *j = g_mf_job_head;
+        g_mf_job_head = j->next;
+        if (!g_mf_job_head) g_mf_job_tail = NULL;
+        pthread_mutex_unlock(&g_mf_job_mu);
+        if (j->what == MF_JOB_SAMPLE) {
+            w64_call(c, mf_cb_method(j->cb, 3), 6, j->cb, 0ull /* S_OK */, (uint64_t)j->stream,
+                     (uint64_t)j->flags, j->ts, (uint64_t)(uintptr_t)j->sample);
+            mf_unref_sample(j->sample);            /* the callback AddRefs what it keeps */
+        } else if (j->what == MF_JOB_FLUSH) {
+            w64_call(c, mf_cb_method(j->cb, 4), 2, j->cb, (uint64_t)j->stream);
+        } else {
+            w64_call(c, mf_cb_method(j->cb, 2), 1, j->cb);
+        }
+        free(j);
+    }
+    return NULL;
+}
+static void mf_job_post(int what, uint64_t cb, uint32_t stream, uint32_t flags, uint64_t ts, mf_obj_t *sample)
+{
+    mf_job_t *j = calloc(1, sizeof *j);
+    if (!j) { mf_unref_sample(sample); return; }
+    j->what = what; j->cb = cb; j->stream = stream; j->flags = flags; j->ts = ts; j->sample = sample;
+    pthread_mutex_lock(&g_mf_job_mu);
+    if (!g_mf_job_started) {
+        pthread_t th; pthread_attr_t at;
+        pthread_attr_init(&at);
+        pthread_attr_setstacksize(&at, 64u << 20);
+        if (!pthread_create(&th, &at, mf_job_main, NULL)) { pthread_detach(th); g_mf_job_started = 1; }
+        else w64_log("[mf] no callback thread");
+        pthread_attr_destroy(&at);
+    }
+    if (g_mf_job_tail) g_mf_job_tail->next = j; else g_mf_job_head = j;
+    g_mf_job_tail = j;
+    pthread_cond_signal(&g_mf_job_cv);
+    pthread_mutex_unlock(&g_mf_job_mu);
+}
+
 static void mf_Release_(CPU *c)
 {
     mf_obj_t *o = (mf_obj_t *)AP(0);
     if (!o) RET(0);
     int32_t r = __atomic_sub_fetch(&o->refs, 1, __ATOMIC_ACQ_REL);
     if (o->kind == 2 && r <= 0) w64_log("[mf] SourceReader::Release (reads=%u)", o->read_seq);
-    if (r <= 0) { free(o); RET(0); }
+    if (r <= 0) {
+        if (o->async_cb) mf_job_post(MF_JOB_RELEASE, o->async_cb, 0, 0, 0, NULL);
+        free(o);
+        RET(0);
+    }
     RET((uint32_t)r);
 }
 static void mf_ok_(CPU *c) { RET(0); }
@@ -801,6 +875,14 @@ static void mf_sr_ReadSample_(CPU *c)
         }
     }
 
+    if (seq < 4u || seq % 16u == 0u)
+        w64_log("[mf] ReadSample #%u stream %#x -> %u flags %#x%s", seq, stream, actual, flags,
+                o && o->async_cb ? " (async)" : "");
+
+    if (o && o->async_cb) {
+        mf_job_post(MF_JOB_SAMPLE, o->async_cb, actual, flags, ts, smp);
+        RET(0);
+    }
     if (pActual) wr32(pActual, actual);
     if (pFlags) wr32(pFlags, flags);
     if (pTs) wr64(pTs, ts);
@@ -808,7 +890,12 @@ static void mf_sr_ReadSample_(CPU *c)
     RET(0);
 }
 static void mf_sr_SetCurrentPos_(CPU *c) { RET(0); }
-static void mf_sr_Flush_(CPU *c) { RET(0); }
+static void mf_sr_Flush_(CPU *c)
+{
+    mf_obj_t *o = (mf_obj_t *)AP(0);
+    if (o && o->async_cb) mf_job_post(MF_JOB_FLUSH, o->async_cb, AU(1), 0, 0, NULL);
+    RET(0);
+}
 static void mf_sr_GetPresAttr_(CPU *c)
 {
     /* GetPresentationAttribute(this, dwStreamIndex, guidAttribute, pvarAttribute) */
@@ -913,8 +1000,15 @@ static void mf_CreateSourceReader_(CPU *c)
 {
     pthread_once(&g_mf_once, mf_init_vtables);
     if (!A(2)) RET(0x80004003u);
-    wr64(A(2), (uint64_t)(uintptr_t)mf_new_obj(2, g_mf_vt_sr));
-    w64_log("[mf] MFCreateSourceReaderFromByteStream -> shim reader (%u frames)", MF_SHIM_FRAMES);
+    mf_obj_t *r = mf_new_obj(2, g_mf_vt_sr);
+    mf_attr_kv_t *e = mf_find_kv((mf_obj_t *)AP(1), &MF_SOURCE_READER_ASYNC_CALLBACK_, 0);
+    if (e && e->kind == 4 && e->val) {
+        r->async_cb = e->val;
+        w64_call(c, mf_cb_method(r->async_cb, 1), 1, r->async_cb);   /* AddRef */
+    }
+    wr64(A(2), (uint64_t)(uintptr_t)r);
+    w64_log("[mf] MFCreateSourceReaderFromByteStream -> shim reader (%u frames, %s)", MF_SHIM_FRAMES,
+            r->async_cb ? "async" : "sync");
     RET(0);
 }
 static void mf_CreateDXGIDeviceManager_(CPU *c)
