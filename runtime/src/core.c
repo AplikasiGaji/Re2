@@ -870,8 +870,8 @@ int w64_run_entry(void)
     if (getenv("W64_PROF")) { pthread_t th; pthread_create(&th, NULL, profiler, NULL); }
     const char *we = getenv("W64_WATCH");
     int watch = we ? atoi(we) : 0;
-#ifdef W64_GAME_RE4
-    if (!we) watch = 15;   /* RE4 still hangs on a black screen: the thread dump shows what waits */
+#if defined(W64_GAME_RE4) || defined(W64_GAME_RE3)
+    if (!we) watch = 15;   /* RE3/RE4 black screen: the thread dump shows what waits */
 #endif
     if (watch > 0) { pthread_t th; pthread_create(&th, NULL, watchdog, (void *)(intptr_t)watch); }
     CPU *c = calloc(1, sizeof(CPU));

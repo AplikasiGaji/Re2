@@ -1027,9 +1027,34 @@ static void mf_sr_GetPresAttr_(CPU *c)
 }
 static void mf_dxgi_OpenHandle_(CPU *c) { if (A(1)) wr64(A(1), 1); RET(0); }
 
+/* Unimplemented slots of the shim: they answer S_OK without writing any output, so a game that
+ * calls one reads garbage. Log each slot once, by name, to find such a call before a crash. */
+const char *w64_current_hostfn(void);   /* core.c */
+static void mf_stub_(CPU *c)
+{
+    static const char *seen[64];
+    const char *name = w64_current_hostfn();
+    for (int i = 0; i < 64; i++) {
+        const char *s = __atomic_load_n(&seen[i], __ATOMIC_ACQUIRE);
+        if (s == name) break;
+        if (!s && __sync_bool_compare_and_swap(&seen[i], NULL, name)) {
+            w64_log("[mf] unimplemented %s this=%#llx rdx=%#llx r8=%#llx", name, (unsigned long long)A(0),
+                    (unsigned long long)A(1), (unsigned long long)A(2));
+            break;
+        }
+    }
+    RET(0);
+}
+static uint64_t mf_stub_slot(const char *iface, int slot)
+{
+    char name[64];
+    snprintf(name, sizeof name, "%s::slot%d", iface, slot);
+    return w64_hostfn(strdup(name), mf_stub_);    /* called once per slot, from pthread_once */
+}
+
 static void mf_init_vtables(void)
 {
-    for (int i = 0; i < 40; i++) g_mf_vt_attr[i] = w64_hostfn("IMFAttributes::stub", mf_ok_);
+    for (int i = 0; i < 40; i++) g_mf_vt_attr[i] = mf_stub_slot("IMFAttributes", i);
     g_mf_vt_attr[0] = w64_hostfn("IMFAttributes::QueryInterface", mf_QI_);
     g_mf_vt_attr[1] = w64_hostfn("IMFAttributes::AddRef", mf_AddRef_);
     g_mf_vt_attr[2] = w64_hostfn("IMFAttributes::Release", mf_Release_);
@@ -1044,12 +1069,12 @@ static void mf_init_vtables(void)
     g_mf_vt_attr[33] = w64_hostfn("IMFMediaType::GetMajorType", mf_mt_GetMajorType_);
     g_mf_vt_attr[38] = w64_hostfn("IMFAudioMediaType::GetAudioFormat", mf_mt_GetAudioFormat_);
 
-    for (int i = 0; i < 20; i++) g_mf_vt_bs[i] = w64_hostfn("IMFByteStream::stub", mf_ok_);
+    for (int i = 0; i < 20; i++) g_mf_vt_bs[i] = mf_stub_slot("IMFByteStream", i);
     g_mf_vt_bs[0] = w64_hostfn("IMFByteStream::QueryInterface", mf_QI_);
     g_mf_vt_bs[1] = w64_hostfn("IMFByteStream::AddRef", mf_AddRef_);
     g_mf_vt_bs[2] = w64_hostfn("IMFByteStream::Release", mf_Release_);
 
-    for (int i = 0; i < 16; i++) g_mf_vt_sr[i] = w64_hostfn("IMFSourceReader::stub", mf_ok_);
+    for (int i = 0; i < 16; i++) g_mf_vt_sr[i] = mf_stub_slot("IMFSourceReader", i);
     g_mf_vt_sr[0] = w64_hostfn("IMFSourceReader::QueryInterface", mf_QI_);
     g_mf_vt_sr[1] = w64_hostfn("IMFSourceReader::AddRef", mf_AddRef_);
     g_mf_vt_sr[2] = w64_hostfn("IMFSourceReader::Release", mf_Release_);
@@ -1064,7 +1089,7 @@ static void mf_init_vtables(void)
     g_mf_vt_sr[11] = w64_hostfn("IMFSourceReader::GetServiceForStream", ret_enotimpl_);
     g_mf_vt_sr[12] = w64_hostfn("IMFSourceReader::GetPresentationAttribute", mf_sr_GetPresAttr_);
 
-    for (int i = 0; i < 12; i++) g_mf_vt_dxgi[i] = w64_hostfn("IMFDXGIDeviceManager::stub", mf_ok_);
+    for (int i = 0; i < 12; i++) g_mf_vt_dxgi[i] = mf_stub_slot("IMFDXGIDeviceManager", i);
     g_mf_vt_dxgi[0] = w64_hostfn("IMFDXGIDeviceManager::QueryInterface", mf_QI_);
     g_mf_vt_dxgi[1] = w64_hostfn("IMFDXGIDeviceManager::AddRef", mf_AddRef_);
     g_mf_vt_dxgi[2] = w64_hostfn("IMFDXGIDeviceManager::Release", mf_Release_);
@@ -1072,7 +1097,7 @@ static void mf_init_vtables(void)
     g_mf_vt_dxgi[6] = w64_hostfn("IMFDXGIDeviceManager::OpenDeviceHandle", mf_dxgi_OpenHandle_);
 
     for (int i = 0; i < 33; i++) g_mf_vt_sample[i] = g_mf_vt_attr[i];
-    for (int i = 33; i < 47; i++) g_mf_vt_sample[i] = w64_hostfn("IMFSample::stub", mf_ok_);
+    for (int i = 33; i < 47; i++) g_mf_vt_sample[i] = mf_stub_slot("IMFSample", i);
     g_mf_vt_sample[35] = w64_hostfn("IMFSample::GetSampleTime", mf_sample_GetTime_);
     g_mf_vt_sample[37] = w64_hostfn("IMFSample::GetSampleDuration", mf_sample_GetDur_);
     g_mf_vt_sample[39] = w64_hostfn("IMFSample::GetBufferCount", mf_sample_GetBufCount_);
@@ -1080,7 +1105,7 @@ static void mf_init_vtables(void)
     g_mf_vt_sample[41] = w64_hostfn("IMFSample::ConvertToContiguousBuffer", mf_sample_ConvertToContiguous_);
     g_mf_vt_sample[42] = w64_hostfn("IMFSample::AddBuffer", mf_ok_);
 
-    for (int i = 0; i < 10; i++) g_mf_vt_buf[i] = w64_hostfn("IMFMediaBuffer::stub", mf_ok_);
+    for (int i = 0; i < 10; i++) g_mf_vt_buf[i] = mf_stub_slot("IMFMediaBuffer", i);
     g_mf_vt_buf[0] = w64_hostfn("IMFMediaBuffer::QueryInterface", mf_buf_QI_);
     g_mf_vt_buf[1] = w64_hostfn("IMFMediaBuffer::AddRef", mf_AddRef_);
     g_mf_vt_buf[2] = w64_hostfn("IMFMediaBuffer::Release", mf_Release_);
