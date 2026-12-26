@@ -92,6 +92,9 @@ jobs:
           ./build.sh --lazy
           ls -lh out/*.apk out/SHA256SUMS.txt
           cat out/SHA256SUMS.txt
+          # only reached when the APK was built
+          cp release-notes/next.md out/UPDATE-NOTES.md
+          { echo "## Catatan update"; cat release-notes/next.md; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload Lazy JIT APK artifact
         uses: actions/upload-artifact@v4
@@ -100,6 +103,7 @@ jobs:
           path: |
             out/RE-NATIVE-Lazy-*.apk
             out/SHA256SUMS.txt
+            out/UPDATE-NOTES.md
           retention-days: 30
 
       - name: Publish Clean-Room Lazy JIT Release
