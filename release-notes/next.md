@@ -9,3 +9,4 @@
 - RE4: DLC sekarang terbaca saat import (Separate Ways, Mercenaries, kostum, senjata)
 - RE4 (uji coba): video asli game didekode dengan decoder Android, tombol Play langsung masuk game (belum tentu bisa dimainkan)
 - RE4 (uji coba): ukuran jendela ditulis ke local_config.ini yang dibaca game; log crash lebih rinci (crash setelah intro BELUM diperbaiki)
+- RE4 (uji coba): gambar 1920x1080 16:9, pemutar video menahan byte stream; RE2/3/7: pemutar video kembali sinkron (perbaikan layar hitam belum diuji)

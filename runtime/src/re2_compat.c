@@ -502,6 +502,7 @@ typedef struct {
     int64_t next_ts[2];    /* video, audio */
     int eos[2];
     int *data_refs;        /* sample and buffer: owners of buf_data when it was decoded */
+    void *source;          /* source reader: the byte stream it reads, referenced */
 } mf_obj_t;
 
 static uint64_t g_mf_vt_attr[40];
@@ -709,21 +710,25 @@ static void mf_job_post(int what, uint64_t cb, uint32_t stream, uint32_t flags, 
     pthread_mutex_unlock(&g_mf_job_mu);
 }
 
+static int32_t mf_release_obj(CPU *c, mf_obj_t *o)
+{
+    int32_t r = __atomic_sub_fetch(&o->refs, 1, __ATOMIC_ACQ_REL);
+    if (r > 0) return r;
+    if (o->kind == 2) w64_log("[mf] SourceReader::Release (reads=%u)", o->read_seq);
+    if (o->async_cb) mf_job_post(MF_JOB_RELEASE, o->async_cb, 0, 0, 0, NULL);
+    if (o->kind == 1 && o->istream) w64_call(c, mf_cb_method(o->istream, 2), 1, o->istream);
+    mfm_close(o->media);
+    mf_drop_data(o);
+    mf_obj_t *source = o->source;
+    free(o);
+    if (source) mf_release_obj(c, source);
+    return 0;
+}
 static void mf_Release_(CPU *c)
 {
     mf_obj_t *o = (mf_obj_t *)AP(0);
     if (!o) RET(0);
-    int32_t r = __atomic_sub_fetch(&o->refs, 1, __ATOMIC_ACQ_REL);
-    if (o->kind == 2 && r <= 0) w64_log("[mf] SourceReader::Release (reads=%u)", o->read_seq);
-    if (r <= 0) {
-        if (o->async_cb) mf_job_post(MF_JOB_RELEASE, o->async_cb, 0, 0, 0, NULL);
-        if (o->kind == 1 && o->istream) w64_call(c, mf_cb_method(o->istream, 2), 1, o->istream);
-        mfm_close(o->media);
-        mf_drop_data(o);
-        free(o);
-        RET(0);
-    }
-    RET((uint32_t)r);
+    RET((uint32_t)mf_release_obj(c, o));
 }
 static void mf_ok_(CPU *c) { RET(0); }
 static void mf_attr_GetUINT32_(CPU *c)
@@ -1173,13 +1178,19 @@ static void mf_CreateSourceReader_(CPU *c)
         wr64(out, 0);
         RET(0xC00D36C4u /* MF_E_UNSUPPORTED_BYTESTREAM_TYPE */);
     }
+    __atomic_add_fetch(&bs->refs, 1, __ATOMIC_RELAXED);
+    r->source = bs;
 #else
     (void)bs;
 #endif
+#if defined(W64_GAME_RE4)
     if (e && e->kind == 4 && e->val) {
         r->async_cb = e->val;
         w64_call(c, mf_cb_method(r->async_cb, 1), 1, r->async_cb);   /* AddRef */
     }
+#else
+    (void)e;                                  /* RE2/3/7: synchronous shim, as before */
+#endif
     wr64(out, (uint64_t)(uintptr_t)r);
     w64_log("[mf] source reader: %s, %s", r->media ? "MediaCodec" : "shim", r->async_cb ? "async" : "sync");
     RET(0);

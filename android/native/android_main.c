@@ -69,6 +69,15 @@ static void log_fault_detail(const void *uc, const void *hpc, uint64_t gva)
 #endif
 }
 
+static void log_code(const char *tag, uint64_t a, int len)
+{
+    for (int off = 0; off < len; off += 32) {
+        char hex[70];
+        for (int i = 0; i < 32; i++) snprintf(hex + 2 * i, 3, "%02x", ((const uint8_t *)(uintptr_t)a)[off + i]);
+        w64_log("[%s] x86[%#llx] %s", tag, (unsigned long long)(a + (unsigned)off), hex);
+    }
+}
+
 /* A fault inside compiled code: the function start says little, the synced rip and the memory
  * map around the bad address say what was being read. */
 static void log_fault_context(const void *uc, uint64_t addr)
@@ -104,6 +113,14 @@ static void log_fault_context(const void *uc, uint64_t addr)
             for (int off = 0x218; off <= 0x240; off += 8)
                 w64_log("[fault-pool] %#llx+%#x = %#llx", (unsigned long long)pool, off,
                         (unsigned long long)*(const uint64_t *)(uintptr_t)(pool + (unsigned)off));
+        uint64_t sp = w64_cpu()->rsp, top = rd64((uint64_t)(uintptr_t)w64_teb + TEB_STACK_BASE);
+        uint64_t blk = w64_cpu()->rsi;
+        if (w64_module_by_va(blk) && w64_module_by_va(blk + 96)) log_code("fault-block", blk - 32, 128);
+        for (int found = 0; found < 8 && sp + 8 <= top; sp += 8) {
+            uint64_t v = rd64(sp);
+            w64_module_t *cm = w64_module_by_va(v);
+            if (cm && v > cm->base + 0x2000 && v < cm->base + cm->size - 64) { log_code("fault-call", v - 160, 192); found++; }
+        }
         uint64_t rip = w64_cpu()->rip;
         w64_module_t *m = w64_module_by_va(rip);
         if (m && rip >= m->base + 0x1060 && rip + 64 <= m->base + m->size)
@@ -811,6 +828,9 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
     const char *rs = getenv("W64_RENDER_SIZE");
     if (rs) sscanf(rs, "%dx%d", &g_sw, &g_sh);
     if (g_sw < g_sh) { int t = g_sw; g_sw = g_sh; g_sh = t; }
+#if defined(W64_GAME_RE4)
+    g_sw = 1920; g_sh = 1080;   /* RE4 lays out 1920x1080; a smaller surface showed only its top left part */
+#endif
     const char *fps_env = getenv("W64_FPS_CAP");
     int fps_cap = (fps_env && atoi(fps_env) == 30) ? 30 : 60;
     const char *preset = getenv("W64_GFX_PRESET");

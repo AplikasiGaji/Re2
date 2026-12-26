@@ -310,13 +310,7 @@ static void VirtualAlloc_(CPU *c)
     if (addr) {
         p = mmap((void *)(uintptr_t)addr, size, PROT_READ | PROT_WRITE,
                  MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);
-#ifdef W64_GAME_RE4
-    /* RE4's pools keep blocks as unsigned 32-bit offsets (x16) from a base address, so later blocks must
-     * not land below earlier ones. mmap(NULL) hands out addresses downwards; the arena goes upwards. */
-    } else if (size && arena_on()) {
-#else
     } else if (size >= GRAN && va_memfd_on()) {
-#endif
         p = arena_alloc((size_t)size);
         if (!p) p = MAP_FAILED;
     } else {
@@ -335,11 +329,6 @@ static void VirtualAlloc_(CPU *c)
     if (p == MAP_FAILED) { w64_set_last_error(ERROR_NOT_ENOUGH_MEMORY); RET(0); }
     if (g_alloclog && g_alloclog != (size_t)-1 && size >= g_alloclog)
         w64_log("[alloc]   -> %p..%p type %#x", p, (void *)((uint8_t *)p + size), type);
-#ifdef W64_GAME_RE4
-    static int va_logged;
-    if (va_logged < 64) { va_logged++; w64_log("[va] %#llx bytes type %#x -> %p%s", (unsigned long long)size, type, p,
-                                             in_arena(p) ? "" : " (outside arena)"); }
-#endif
     vreg_t *r = malloc(sizeof *r);
     r->base = (uint64_t)(uintptr_t)p; r->size = size;
     w64_vmem_live += size;

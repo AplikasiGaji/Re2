@@ -328,7 +328,14 @@ public class Re2Activity extends SDLActivity {
 
         /* Internal render resolution scaling (preserving exact device aspect ratio) */
         String resMode = (in != null && in.hasExtra("res_mode")) ? in.getStringExtra("res_mode") : prefs.getString(Launcher.PREF_RES, "720");
-        if (!"native".equals(resMode)) {
+        if ("re4".equals(gameId())) {
+            // RE4 draws a 1920x1080 picture whatever it is told: give it that buffer, shown at 16:9
+            renderW = 1920;
+            renderH = 1080;
+            mSurface.getHolder().setFixedSize(renderW, renderH);
+            nativeSetenv("W64_RENDER_SIZE", renderW + "x" + renderH);
+            letterbox();
+        } else if (!"native".equals(resMode)) {
             int maxW = "540".equals(resMode) ? 960 : "900".equals(resMode) ? 1600 : "1080".equals(resMode) ? 1920 : 1280;
             DisplayMetrics dm = new DisplayMetrics();
             getWindowManager().getDefaultDisplay().getRealMetrics(dm);
@@ -358,6 +365,11 @@ public class Re2Activity extends SDLActivity {
 
     @SuppressWarnings("deprecation")
     private void fitPicture() {
+        if (mSurface != null && "re4".equals(gameId())) {
+            mSurface.getHolder().setFixedSize(1920, 1080);
+            letterbox();
+            return;
+        }
         if (mSurface == null || Look.prefs(this).getInt(Look.PREF_ROTATION, 2) == 2) return;
         DisplayMetrics dm = new DisplayMetrics();
         getWindowManager().getDefaultDisplay().getRealMetrics(dm);
@@ -367,6 +379,17 @@ public class Re2Activity extends SDLActivity {
         boolean tall = dm.heightPixels > dm.widthPixels;
         RelativeLayout.LayoutParams p = new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                 tall ? Math.round((float) dm.widthPixels * h / w) : ViewGroup.LayoutParams.MATCH_PARENT);
+        p.addRule(RelativeLayout.CENTER_IN_PARENT);
+        mSurface.setLayoutParams(p);
+    }
+
+    /** The largest centred 16:9 area of the screen, in either orientation. */
+    @SuppressWarnings("deprecation")
+    private void letterbox() {
+        DisplayMetrics dm = new DisplayMetrics();
+        getWindowManager().getDefaultDisplay().getRealMetrics(dm);
+        int vw = Math.min(dm.widthPixels, dm.heightPixels * 16 / 9);
+        RelativeLayout.LayoutParams p = new RelativeLayout.LayoutParams(vw, vw * 9 / 16);
         p.addRule(RelativeLayout.CENTER_IN_PARENT);
         mSurface.setLayoutParams(p);
     }
