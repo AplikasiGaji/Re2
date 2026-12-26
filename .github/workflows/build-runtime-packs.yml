@@ -1,0 +1,46 @@
+name: Build runtime packs (vkd3d-proton for Android)
+
+on:
+  workflow_dispatch:
+    inputs:
+      vkd3d_tag:
+        description: "Tag from HansKristian-Work/vkd3d-proton"
+        default: "v2.14.1"
+
+permissions:
+  contents: write
+
+jobs:
+  vkd3d:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      VKD3D_TAG: ${{ github.event.inputs.vkd3d_tag }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y meson ninja-build glslang-tools mingw-w64-tools zstd
+
+      - name: Cross-compile
+        run: |
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          sh tools/build_vkd3d_android.sh
+
+      - name: Package and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          case "$VKD3D_TAG" in *[!A-Za-z0-9._-]*|"") echo "::error::bad tag"; exit 1;; esac
+          base="vkd3d-proton-$VKD3D_TAG-android-arm64"
+          tar -C out/vkd3d-arm64 -cf "$base.tar" .
+          zstd -19 -f "$base.tar" -o "$base.tar.zst"
+          gzip -9 -f -k "$base.tar"
+          rel="runtime-vkd3d-$VKD3D_TAG"
+          # a pre-release that is never "latest": the app's update check must not pick it up
+          gh release view "$rel" >/dev/null 2>&1 || gh release create "$rel" --target "$GITHUB_SHA" \
+            --prerelease --latest=false --title "vkd3d-proton $VKD3D_TAG (Android arm64)" \
+            --notes "Built from https://github.com/HansKristian-Work/vkd3d-proton (LGPL-2.1), tag $VKD3D_TAG, with gfx/vkd3d/android.patch."
+          gh release upload "$rel" "$base.tar.zst" "$base.tar.gz" --clobber
