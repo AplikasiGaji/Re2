@@ -472,8 +472,44 @@ int w64_thread_resume(uint64_t tid)
 }
 CPU *w64_thread_cpu(uint64_t tid) { treg_t *t = treg_of(tid); return t ? t->c : NULL; }
 
+/* The last host-side dispatches of each thread, printed when the guest jumps to a non-code address. */
+typedef struct { uint64_t target, ret, rsp, rcx, rdx; } trail_t;
+static __thread trail_t t_trail[48];
+static __thread unsigned t_trail_n;
+
+static void dump_bad_jump(CPU *c)
+{
+    for (unsigned i = t_trail_n > 48 ? t_trail_n - 48 : 0; i < t_trail_n; i++) {
+        const trail_t *e = &t_trail[i % 48];
+        uint64_t k = e->target - HLE_BASE;
+        const char *name = k < (uint64_t)W64_SENT_SLOTS * HLE_STRIDE ? g_slots[k / HLE_STRIDE].name : "-";
+        w64_log("[bad-trail] %#llx %s ret %#llx rsp %#llx rcx %#llx rdx %#llx", (unsigned long long)e->target,
+                name ? name : "?", (unsigned long long)e->ret, (unsigned long long)e->rsp,
+                (unsigned long long)e->rcx, (unsigned long long)e->rdx);
+    }
+    uint64_t top = rd64((uint64_t)(uintptr_t)w64_teb + TEB_STACK_BASE);
+    int dumped = 0;
+    /* below rsp: frames that just returned; above: the callers */
+    for (uint64_t p = c->rsp - 0x200; p + 8 <= top && p < c->rsp + 0x300; p += 8) {
+        uint64_t v = rd64(p);
+        w64_log("[bad-stack] rsp%+lld = %#llx", (long long)(p - c->rsp), (unsigned long long)v);
+        w64_module_t *m = w64_module_by_va(v);
+        if (!m || v < m->base + 0x2000 || v >= m->base + m->size - 64 || dumped >= 24) continue;
+        dumped++;
+        for (uint64_t a = v - 128; a < v + 32; a += 32) {
+            char hex[70];
+            for (int i = 0; i < 32; i++) snprintf(hex + 2 * i, 3, "%02x", ((const uint8_t *)(uintptr_t)a)[i]);
+            w64_log("[bad-code] %#llx %s", (unsigned long long)a, hex);
+        }
+    }
+}
+
 void dispatch(CPU *c, uint64_t target)
 {
+    {
+        trail_t *e = &t_trail[t_trail_n++ % 48];
+        e->target = target; e->ret = rd64(c->rsp); e->rsp = c->rsp; e->rcx = c->rcx; e->rdx = c->rdx;
+    }
     uint64_t k = target - HLE_BASE;
     if (k < (uint64_t)W64_SENT_SLOTS * HLE_STRIDE) {
         uint64_t i = k / HLE_STRIDE;
@@ -535,6 +571,7 @@ void dispatch(CPU *c, uint64_t target)
             w64_log("[dispatch] skipped call to non-code %#llx (#%u) return %#llx rcx %#llx rdx %#llx",
                     (unsigned long long)target, n + 1, (unsigned long long)rd64(c->rsp),
                     (unsigned long long)c->rcx, (unsigned long long)c->rdx);
+        if (!n) dump_bad_jump(c);
         c->rax = 0;
         c->rsp += 8;
         return;
