@@ -398,8 +398,10 @@ static void k32_WriteProcessMemory_(CPU *c)
     if (out) wr64(out, sz);
     RET(1);
 }
+void w64_d3d12_dump_log(void);   /* d3d12.c */
 static void k32_FatalAppExitW_(CPU *c)
 {
+    w64_d3d12_dump_log();
     char *msg = A(1) ? w16_to_utf8(AW(1), -1) : NULL;
     w64_log("[re2] FatalAppExitW: %s", msg ? msg : "");
     free(msg);

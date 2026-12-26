@@ -161,8 +161,6 @@ void *re2GetCustomVulkanGipa(void) __attribute__((weak));   /* android/native/vk
 /* vkd3d's own messages say why a call failed: copy the end of its log into ours */
 static void dump_vkd3d_log(void)
 {
-    static int done;
-    if (done++) return;
     char path[1200], line[512];
     snprintf(path, sizeof path, "%s/vkd3d.log", w64_userdir);
     FILE *f = fopen(path, "r");
@@ -173,6 +171,11 @@ static void dump_vkd3d_log(void)
     while (fgets(line, sizeof line, f)) { line[strcspn(line, "\r\n")] = 0; w64_log("[vkd3d] %s", line); n++; }
     if (!n) w64_log("[vkd3d] log is empty");
     fclose(f);
+}
+/* FatalAppExit: vkd3d's last warnings and errors name the call that failed */
+void w64_d3d12_dump_log(void)
+{
+    if (vk.create) dump_vkd3d_log();
 }
 
 static void load(void)

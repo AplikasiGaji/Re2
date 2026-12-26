@@ -1,3 +1,50 @@
+diff --git a/include/private/vkd3d_memory.h b/include/private/vkd3d_memory.h
+index f802078..ffe7c9c 100644
+--- a/include/private/vkd3d_memory.h
++++ b/include/private/vkd3d_memory.h
+@@ -21,6 +21,7 @@
+ 
+ #include <assert.h>
+ #include <stdbool.h>
++#include <stdint.h>
+ #include <stdlib.h>
+ 
+ #include "vkd3d_common.h"
+@@ -58,6 +59,27 @@ static inline void vkd3d_free(void *ptr)
+ bool vkd3d_array_reserve(void **elements, size_t *capacity,
+         size_t element_count, size_t element_size);
+ 
++#ifdef __ANDROID__
++/* Android's allocator refuses alignments above 16 MiB, and a 1M-entry descriptor heap wants
++ * 32 MiB: align by hand and keep the malloc() pointer just below the block. */
++static inline void *vkd3d_malloc_aligned(size_t size, size_t alignment)
++{
++    uintptr_t base, p;
++    if (alignment < sizeof(void *))
++        alignment = sizeof(void *);
++    if (!(base = (uintptr_t)malloc(size + alignment + sizeof(void *))))
++        return NULL;
++    p = (base + sizeof(void *) + alignment - 1) & ~(uintptr_t)(alignment - 1);
++    ((void **)p)[-1] = (void *)base;
++    return (void *)p;
++}
++
++static inline void vkd3d_free_aligned(void *ptr)
++{
++    if (ptr)
++        free(((void **)ptr)[-1]);
++}
++#else
+ static inline void *vkd3d_malloc_aligned(size_t size, size_t alignment)
+ {
+ #ifdef _WIN32
+@@ -75,5 +97,6 @@ static inline void vkd3d_free_aligned(void *ptr)
+     free(ptr);
+ #endif
+ }
++#endif
+ 
+ #endif  /* __VKD3D_MEMORY_H */
 diff --git a/include/vkd3d_sonames.h b/include/vkd3d_sonames.h
 index 1b56123..fd32ba4 100644
 --- a/include/vkd3d_sonames.h
