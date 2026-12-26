@@ -735,6 +735,28 @@ int w64_load(const char *gamedir)
         uint32_t len = 0x58, init = 1;
         memcpy(ldr, &len, 4); memcpy(ldr + 4, &init, 4);
         for (int k = 0; k < 3; k++) { q = (uint64_t)(uintptr_t)(ldr + 0x10 + 16 * k); memcpy(ldr + 0x10 + 16 * k, &q, 8); memcpy(ldr + 0x18 + 16 * k, &q, 8); }
+#ifdef W64_GAME_RE4
+        /* RE4 walks the loader list from a TLS callback when a thread starts (after "Accept" on the
+         * terms screen) and reads the PE headers at the first entry's DllBase. With empty lists that
+         * read was at address 0x3c. Link one LDR_DATA_TABLE_ENTRY for the game's own image. */
+        {
+            static uint16_t full[] = u"C:\\Game\\" GAME_EXE, leaf[] = u"" GAME_EXE;
+            uint8_t *ent = calloc(1, 0x120);
+            for (int k = 0; k < 2; k++) {       /* InLoadOrder and InMemoryOrder */
+                uint64_t head = (uint64_t)(uintptr_t)(ldr + 0x10 + 16 * k), node = (uint64_t)(uintptr_t)(ent + 16 * k);
+                memcpy(ldr + 0x10 + 16 * k, &node, 8); memcpy(ldr + 0x18 + 16 * k, &node, 8);
+                memcpy(ent + 16 * k, &head, 8);      memcpy(ent + 16 * k + 8, &head, 8);
+            }
+            uint32_t size = (uint32_t)exe->size;
+            memcpy(ent + 0x30, &base, 8);                  /* DllBase */
+            memcpy(ent + 0x38, &exe->entry, 8);            /* EntryPoint */
+            memcpy(ent + 0x40, &size, 4);                  /* SizeOfImage */
+            uint16_t n = (uint16_t)(sizeof full - 2), m = (uint16_t)sizeof full;
+            q = (uint64_t)(uintptr_t)full; memcpy(ent + 0x48, &n, 2); memcpy(ent + 0x4A, &m, 2); memcpy(ent + 0x50, &q, 8);
+            n = (uint16_t)(sizeof leaf - 2); m = (uint16_t)sizeof leaf;
+            q = (uint64_t)(uintptr_t)leaf; memcpy(ent + 0x58, &n, 2); memcpy(ent + 0x5A, &m, 2); memcpy(ent + 0x60, &q, 8);
+        }
+#endif
         q = (uint64_t)(uintptr_t)ldr; memcpy(g_peb + 0x18, &q, 8);
         q = 0x150000ull; memcpy(g_peb + 0x30, &q, 8);   /* ProcessHeap */
         uint32_t v;
