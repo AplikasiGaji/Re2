@@ -262,9 +262,19 @@ void w64_jit_sync_fault(CPU *c)
     if (c && t_active_secpu) sync_se_to_w64(c, t_active_secpu);
 }
 
+/* Last guest address entered on this thread. When the JIT cannot translate an address (PE header,
+ * data) it hands it back to dispatch(), which comes here again with the guest stack unchanged: that
+ * bounce used to recurse until the host stack overflowed (RE4 lobby: call to 0x140000001). */
+static __thread uint64_t t_enter_target, t_enter_rsp;
+
 int w64_jit_dispatch(CPU *c, uint64_t target)
 {
     if (!g_jit_ready) return 0;
+    if (target == t_enter_target && c->rsp == t_enter_rsp) return 0;
+    const uint64_t prev_target = t_enter_target, prev_rsp = t_enter_rsp;
+    const uint64_t enter_rsp = c->rsp;
+    t_enter_target = target;
+    t_enter_rsp = enter_rsp;
     SeCpu *sc = t_secpu;
     SeCpu *volatile prev_active = t_active_secpu;
     int nested = (sc != NULL);
@@ -306,6 +316,8 @@ int w64_jit_dispatch(CPU *c, uint64_t target)
          * sync restored Win64 regs into SeCpu, and resume guest execution cleanly
          * (including stepping back up guest callers on RET until entry_ret). */
         es3_eh_set_top(sj.saved_eh);
+        t_enter_target = target;      /* nested frames unwound by longjmp never restored these */
+        t_enter_rsp = enter_rsp;
         sc_v->call_depth = 0;
         sc_v->error = SE_OK;
         sc_v->return_prediction_depth = 0;
@@ -319,6 +331,8 @@ int w64_jit_dispatch(CPU *c, uint64_t target)
         }
     }
 
+    t_enter_target = prev_target;
+    t_enter_rsp = prev_rsp;
     t_sj_frame = sj.prev;
     t_active_secpu = prev_active;
     sync_se_to_w64(c_v, sc_v);

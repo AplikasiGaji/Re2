@@ -526,6 +526,19 @@ void dispatch(CPU *c, uint64_t target)
 #ifdef W64_LAZY_JIT
     extern int w64_jit_dispatch(CPU *c, uint64_t target);
     if (tm && w64_jit_dispatch(c, target)) return;
+    if (tm) {
+        /* Inside the game image but not translatable code. Return 0 to the caller instead of
+         * closing the app, and log who called so the source can be traced. */
+        static atomic_uint bad;
+        unsigned n = atomic_fetch_add(&bad, 1);
+        if (n < 32 || !(n & 0xFFFF))
+            w64_log("[dispatch] skipped call to non-code %#llx (#%u) return %#llx rcx %#llx rdx %#llx",
+                    (unsigned long long)target, n + 1, (unsigned long long)rd64(c->rsp),
+                    (unsigned long long)c->rcx, (unsigned long long)c->rdx);
+        c->rax = 0;
+        c->rsp += 8;
+        return;
+    }
 #endif
     if (target == 0) w64_fatal(c, "call to NULL");
     w64_fatal(c, "dispatch to unknown guest address %#llx", (unsigned long long)target);
