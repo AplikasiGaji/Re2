@@ -9,6 +9,10 @@
  * functions (sentinels), and each module with a TLS directory gets its own TLS index.
  */
 #include "w64.h"
+#include "game_id.h"
+#ifdef W64_GAME_RE4
+static void patch_re4(w64_module_t *m);
+#endif
 #include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
@@ -158,9 +162,32 @@ static int map_module(w64_module_t *m, const char *gamedir)
         m->tls_start = rd64(t); m->tls_end = rd64(t + 8);
         m->tls_index_va = rd64(t + 16); m->tls_callbacks = rd64(t + 24); m->tls_zero = rd32(t + 32);
     }
+#ifdef W64_GAME_RE4
+    if (!m->is_dll) patch_re4(m);
+#endif
     m->mapped = 1;
     return 0;
 }
+
+#ifdef W64_GAME_RE4
+/* RE4 crashes right after the intro movies: the scalar deleting destructor at 0x143a1c3f0 frees an
+ * object that lives inside the image (0x143ad6500), and the game's pool allocator then reads an
+ * index out of code. Turn its `call free` at 0x143a1c40d into NOPs: the destructor still runs, and
+ * the only cost is that objects of this class (0x20 bytes) are not returned to the pool.
+ * Applied only when the bytes are exactly the ones seen in the crash log. */
+static void patch_re4(w64_module_t *m)
+{
+    static const uint8_t want[10] = { 0xF6,0xC2,0x04, 0x75,0x0E, 0xE8,0x5E,0x02,0x0B,0x00 };
+    uint64_t va = 0x143a1c408ull;
+    if (va < m->base || va + sizeof want > m->base + m->size
+            || memcmp((const void *)(uintptr_t)va, want, sizeof want)) {
+        w64_log("[patch] RE4 intro crash: code differs from the logged build, NOT patched");
+        return;
+    }
+    memset((void *)(uintptr_t)(va + 5), 0x90, 5);
+    w64_log("[patch] RE4 intro crash: free call at %#llx removed", (unsigned long long)(va + 5));
+}
+#endif
 
 /* ---------------------------------------------------------------- exports */
 uint64_t w64_module_export(w64_module_t *m, const char *name)

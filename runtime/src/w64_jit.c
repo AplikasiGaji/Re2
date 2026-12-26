@@ -209,7 +209,12 @@ int w64_jit_setup(const char *userdir)
 {
     if (g_nmods <= 0) return -1;
     char cdir[1200];
-    snprintf(cdir, sizeof cdir, "%s/jit_cache", userdir && *userdir ? userdir : ".");
+#ifdef W64_GAME_RE4
+    const char *cname = "jit_cache_p1";    /* code is patched at load: do not reuse older translations */
+#else
+    const char *cname = "jit_cache";
+#endif
+    snprintf(cdir, sizeof cdir, "%s/%s", userdir && *userdir ? userdir : ".", cname);
     mkdir(cdir, 0777);
     w64_jit_set_eh_hook((void *)(uintptr_t)w64_jit_eh_call);
     if (w64_jit_init(g_mods[0].base, (const uint8_t *)(uintptr_t)g_mods[0].base,
