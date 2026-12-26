@@ -761,7 +761,7 @@ static void *watchdog(void *arg)
         for (int i = 0; i < g_nthreads; i++) {
             treg_t *t = &g_threads[i];
             CPU *c = t->c;
-            if (!c) continue;
+            if (!c || c->rsp < 0x10000) continue;
             char buf[512];
             size_t o = 0;
             uint64_t base = rd64((uint64_t)(uintptr_t)t->teb + TEB_STACK_BASE);
@@ -773,8 +773,11 @@ static void *watchdog(void *arg)
                 }
             }
             buf[o] = 0;
-            w64_log("[watch] tid %#llx rip %#llx in %s |%s", (unsigned long long)t->tid, (unsigned long long)c->rip,
-                    t->slot >= 0 ? (g_slots[t->slot].name ? g_slots[t->slot].name : "?") : "-", buf);
+            /* rcx/rdx/r8: inside an import these are usually its arguments (waited handle, timeout) */
+            w64_log("[watch] tid %#llx rip %#llx in %s args %#llx %#llx %#llx |%s", (unsigned long long)t->tid,
+                    (unsigned long long)c->rip,
+                    t->slot >= 0 ? (g_slots[t->slot].name ? g_slots[t->slot].name : "?") : "-",
+                    (unsigned long long)c->rcx, (unsigned long long)c->rdx, (unsigned long long)c->r8, buf);
         }
         pthread_mutex_unlock(&g_slot_mu);
     }
@@ -856,7 +859,12 @@ static void *profiler(void *arg)
 int w64_run_entry(void)
 {
     if (getenv("W64_PROF")) { pthread_t th; pthread_create(&th, NULL, profiler, NULL); }
-    if (getenv("W64_WATCH")) { pthread_t th; pthread_create(&th, NULL, watchdog, (void *)(intptr_t)atoi(getenv("W64_WATCH"))); }
+    const char *we = getenv("W64_WATCH");
+    int watch = we ? atoi(we) : 0;
+#ifdef W64_GAME_RE4
+    if (!we) watch = 15;   /* RE4 still hangs on a black screen: the thread dump shows what waits */
+#endif
+    if (watch > 0) { pthread_t th; pthread_create(&th, NULL, watchdog, (void *)(intptr_t)watch); }
     CPU *c = calloc(1, sizeof(CPU));
     w64_thread_attach(c);
     if (w64_module_attach(&g_mods[0])) w64_fatal(c, "module initialisation failed");

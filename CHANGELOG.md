@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (RE4 hang diagnostics)
+
+- RE4 logs every guest thread (current import, its arguments, stack addresses) every 15 s, to find the black-screen hang. This does not fix the hang.
+
 ## Unreleased (RE4 movie reader)
 
 - Media Foundation shim: asynchronous source readers now get `OnReadSample` / `OnFlush`; reads are logged. Aimed at the RE4 black screen (not yet verified on a device).
