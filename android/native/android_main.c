@@ -99,6 +99,11 @@ static void log_fault_context(const void *uc, uint64_t addr)
         fclose(f);
     }
     if (w64_teb) {
+        uint64_t pool = w64_cpu()->rdi;               /* RE4 allocator: base at +0x228, free head at +0x240 */
+        if (w64_module_by_va(pool) && w64_module_by_va(pool + 0x248))
+            for (int off = 0x218; off <= 0x240; off += 8)
+                w64_log("[fault-pool] %#llx+%#x = %#llx", (unsigned long long)pool, off,
+                        (unsigned long long)*(const uint64_t *)(uintptr_t)(pool + (unsigned)off));
         uint64_t rip = w64_cpu()->rip;
         w64_module_t *m = w64_module_by_va(rip);
         if (m && rip >= m->base + 0x1060 && rip + 64 <= m->base + m->size)
@@ -551,34 +556,29 @@ static void mkdirs(const char *path)
 }
 
 #if defined(W64_GAME_RE4)
-/* RE4 reads <game dir>/local_config.ini (DirectX 12). Keep the player's settings and change only the
- * window size; the result goes to game_overlay/, so the PC folder is not touched. */
+/* RE4 reads local_config.ini (DirectX 12). A copy brought over from a PC carries that PC's display
+ * settings, so write our own with the phone's render size into game_overlay/, which hides the PC file
+ * (left untouched). Rewritten only when the size changes, to keep choices made in the game. */
 static void seed_re4_config(const char *userdir, int sw, int sh)
 {
-    char dir[1400], p[1500], src[1500], tmp[1510], line[1024], res[96];
+    char dir[1400], p[1500], mp[1500], want[32], have[32] = "";
     snprintf(dir, sizeof dir, "%s/game_overlay", userdir);
     mkdirs(dir);
     snprintf(p, sizeof p, "%s/" GAME_CONFIG, dir);
-    snprintf(tmp, sizeof tmp, "%s.tmp", p);
-    snprintf(src, sizeof src, "%s/" GAME_CONFIG, w64_gamedir);
-    FILE *in = fopen(p, "rb");
-    if (!in) in = fopen(src, "rb");
-    FILE *out = fopen(tmp, "wb");
-    if (!out) { if (in) fclose(in); return; }
-    snprintf(res, sizeof res, "NormalWindowResolution=(%d.000000,%d.000000)\r\nFullScreenMode=false\r\n", sw, sh);
-    int have_render = 0, have_cfg = 0;
-    while (in && fgets(line, sizeof line, in)) {
-        line[strcspn(line, "\r\n")] = 0;
-        if (!strncmp(line, "NormalWindowResolution=", 23) || !strncmp(line, "FullScreenMode=", 15)) continue;
-        if (strstr(line, "[Render]")) have_render = 1;
-        fprintf(out, "%s\r\n", line);
-        if (strstr(line, "[RenderConfig]") && !have_cfg) { fputs(res, out); have_cfg = 1; }
-    }
-    if (in) fclose(in);
-    if (!have_render) fputs("[Render]\r\nCapability=DirectX12\r\n", out);
-    if (!have_cfg) fprintf(out, "[RenderConfig]\r\n%s", res);
-    if (fclose(out) || rename(tmp, p)) { w64_log("[android] cannot write " GAME_CONFIG); return; }
-    w64_log("[android] set " GAME_CONFIG " window %dx%d", sw, sh);
+    snprintf(mp, sizeof mp, "%s/.cfg_re4_v1", userdir);
+    snprintf(want, sizeof want, "%dx%d", sw, sh);
+    FILE *f = fopen(mp, "rb");
+    if (f) { size_t n = fread(have, 1, sizeof have - 1, f); have[n] = 0; fclose(f); }
+    if (access(p, F_OK) == 0 && !strcmp(have, want)) return;
+    f = fopen(p, "wb");
+    if (!f) { w64_log("[android] cannot write " GAME_CONFIG); return; }
+    fprintf(f, "[Render]\r\nCapability=DirectX12\r\n"
+               "[RenderConfig]\r\nNormalWindowResolution=(%d.000000,%d.000000)\r\n"
+               "FullScreenMode=false\r\nWindowMode=Normal\r\n", sw, sh);
+    fclose(f);
+    f = fopen(mp, "wb");
+    if (f) { fputs(want, f); fclose(f); }
+    w64_log("[android] new " GAME_CONFIG " for %s (PC settings ignored)", want);
 }
 #endif
 

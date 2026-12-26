@@ -51,6 +51,14 @@ static int ieq_prefix(const char *s, const char *p)
     return 1;
 }
 
+/* which settings files the game really looks for (first 24) */
+static void log_ini(const char *path)
+{
+    static int n;
+    size_t l = strlen(path);
+    if (l > 4 && !strcasecmp(path + l - 4, ".ini") && n < 24) { n++; w64_log("[cfg] %s", path); }
+}
+
 /* resolve each component case-insensitively when the exact path does not exist */
 static void ci_resolve(char *p)
 {
@@ -126,11 +134,13 @@ void w64_host_path(const char *win, char *out, size_t cap)
             ci_resolve(ov);         /* mod files are stored lower-case; the request need not be */
             if (lstat(ov, &ovst) == 0) {
                 snprintf(out, cap, "%s", ov);
+                log_ini(out);
                 return;
             }
         }
     }
     snprintf(out, cap, "%s", tmp);
+    log_ini(out);
 }
 
 static void host_path_w(const uint16_t *wn, char *out, size_t cap)
