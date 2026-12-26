@@ -192,5 +192,5 @@
     <string name="ext_keep">Skip copy, play from external storage</string>
     <string name="ext_keep_desc">Needs an extracted game folder (not ZIP/RAR)</string>
     <string name="ext_must_copy">Copy this one to internal storage instead</string>
-    <string name="re4_note">RE4 can be imported, but it cannot be played yet: the RE4 engine is not available.</string>
+    <string name="re4_note">RE4 can be imported, but it cannot be played yet: Direct3D 12 is not wired up.</string>
 </resources>

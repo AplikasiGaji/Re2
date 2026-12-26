@@ -172,7 +172,7 @@ public class Re2Activity extends SDLActivity {
     private GyroAim gyro;
 
     private String gameId() {
-        return this instanceof Re7Activity ? "re7" : this instanceof Re3Activity ? "re3" : "re2";
+        return this instanceof Re4Activity ? "re4" : this instanceof Re7Activity ? "re7" : this instanceof Re3Activity ? "re3" : "re2";
     }
 
     @Override protected void attachBaseContext(android.content.Context base) { super.attachBaseContext(Look.wrap(base)); }
@@ -224,7 +224,7 @@ public class Re2Activity extends SDLActivity {
             LinearLayout col = new LinearLayout(this);
             col.setOrientation(LinearLayout.VERTICAL);
             bootTitleView = new TextView(this);
-            String bootNumber = this instanceof Re7Activity ? "7" : this instanceof Re3Activity ? "3" : "2";
+            String bootNumber = this instanceof Re4Activity ? "4" : this instanceof Re7Activity ? "7" : this instanceof Re3Activity ? "3" : "2";
             bootTitleView.setText(getString(R.string.boot_jit_title).replace("Evil 2", "Evil " + bootNumber));
             bootTitleView.setTextColor(Color.WHITE);
             bootTitleView.setTextSize(14f);

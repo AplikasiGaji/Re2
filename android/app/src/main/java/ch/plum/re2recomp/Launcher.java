@@ -97,6 +97,7 @@ public class Launcher extends Activity {
     private static final String[] GAMES = { "re2", "re3", "re7", "re4" };
 
     private static Class<?> activityFor(String game) {
+        if (game.equals("re4")) return Re4Activity.class;
         if (game.equals("re7")) return Re7Activity.class;
         return game.equals("re3") ? Re3Activity.class : Re2Activity.class;
     }
@@ -1004,11 +1005,17 @@ public class Launcher extends Activity {
     private void startGame() {
         SharedPreferences p = gp();
         if (selected(this).equals("re4")) {
-            new android.app.AlertDialog.Builder(this).setTitle("Resident Evil 4")
-                    .setMessage("Engine RE4 belum tersedia, jadi game belum bisa dijalankan. File, mod, dan save tetap tersimpan di slot RE4.")
-                    .setPositiveButton("OK", null).show();
+            new android.app.AlertDialog.Builder(this).setTitle("Resident Evil 4 (uji coba)")
+                    .setMessage("RE4 memakai DirectX 12 yang belum tersambung, jadi kemungkinan besar game langsung keluar. "
+                            + "Setelah mencoba, ekspor log dan kirim ke pengembang.")
+                    .setPositiveButton("Coba jalankan", (d, w) -> launchGame(p))
+                    .setNegativeButton("Batal", null).show();
             return;
         }
+        launchGame(p);
+    }
+
+    private void launchGame(SharedPreferences p) {
         Intent i = new Intent(this, activityFor(selected(this)));
         i.putExtra("game_dir", gameDir(this).getAbsolutePath());
         i.putExtra("user_dir", userDir(this).getAbsolutePath());

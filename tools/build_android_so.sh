@@ -10,18 +10,20 @@ NINJA=$SDK/cmake/3.31.6/bin/ninja
 BD=$ROOT/build/android-lazy
 RE3=OFF
 RE7=OFF
+RE4=OFF
 LIB=libmain.so
 if [ "${W64_GAME_RE3:-0}" = "1" ]; then BD=$ROOT/build/android-re3; RE3=ON; LIB=libre3main.so; fi
 if [ "${W64_GAME_RE7:-0}" = "1" ]; then BD=$ROOT/build/android-re7; RE7=ON; LIB=libre7main.so; fi
+if [ "${W64_GAME_RE4:-0}" = "1" ]; then BD=$ROOT/build/android-re4; RE4=ON; LIB=libre4main.so; fi
 mkdir -p "$BD"
 $CMAKE -S "$ROOT/android/native" -B "$BD" -G Ninja -DCMAKE_MAKE_PROGRAM="$NINJA" \
   -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 \
-  -DANDROID_STL=c++_static -DCMAKE_BUILD_TYPE=Release -DW64_LAZY_JIT=ON -DW64_GAME_RE3=$RE3 -DW64_GAME_RE7=$RE7 > "$BD.cmake.log" 2>&1 || { tail -40 "$BD.cmake.log"; exit 1; }
+  -DANDROID_STL=c++_static -DCMAKE_BUILD_TYPE=Release -DW64_LAZY_JIT=ON -DW64_GAME_RE3=$RE3 -DW64_GAME_RE7=$RE7 -DW64_GAME_RE4=$RE4 > "$BD.cmake.log" 2>&1 || { tail -40 "$BD.cmake.log"; exit 1; }
 if [ $# -gt 0 ]; then "$NINJA" -C "$BD" -j"${JOBS:-14}" "$@"; exit $?; fi
 "$NINJA" -C "$BD" -j"${JOBS:-14}" main
 J="$ROOT/android/app/src/main/jniLibs/arm64-v8a"
 mkdir -p "$J"
-if [ "$RE3" = "ON" ] || [ "$RE7" = "ON" ]; then
+if [ "$RE3" = "ON" ] || [ "$RE7" = "ON" ] || [ "$RE4" = "ON" ]; then
   # SDL3, the adrenotools hooks and Turnip are shared with the RE2 build
   "$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded -o "$J/$LIB" "$BD/$LIB"
   exit 0

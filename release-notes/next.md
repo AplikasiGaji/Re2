@@ -1,3 +1,4 @@
+- Uji coba RE4: bisa dicoba jalankan untuk mengambil log (belum bisa dimainkan, DirectX 12 belum tersambung)
 - Scan sekarang menemukan game Resident Evil 4 (baru bisa import, belum bisa dimainkan)
 - Import dari Download sekarang memindahkan file ke data aplikasi, file aslinya dihapus
 - Baru: Tambah game dari USB, HDD, SSD, atau SD card beserta DLC-nya

@@ -2,7 +2,14 @@
  * libre7main.so are the same code compiled with -DW64_GAME_RE3 / -DW64_GAME_RE7. */
 #pragma once
 
-#if defined(W64_GAME_RE7)
+#if defined(W64_GAME_RE4)
+/* Test build only: Direct3D 12 is not wired up yet, so this is for collecting logs. */
+#define GAME_EXE    "re4.exe"
+#define GAME_CONFIG "re4_config.ini"
+#define GAME_TITLE  "Resident Evil 4"
+#define GAME_APPID  2050650
+#define GAME_DLC_IDS { 0u }
+#elif defined(W64_GAME_RE7)
 #define GAME_EXE    "re7.exe"
 #define GAME_CONFIG "re7_config.ini"
 #define GAME_TITLE  "Resident Evil 7"

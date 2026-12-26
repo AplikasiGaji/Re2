@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.17
+
+- RE4 test launch (libre4main.so) to collect logs. Direct3D 12 is not wired up; RE4 is not playable.
+
 ## 0.3.16
 
 - The scan finds RE4 (import only, no engine yet); files imported from Download are moved into the app.
