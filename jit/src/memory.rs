@@ -495,6 +495,13 @@ unsafe fn nt_finish_call(c: *mut SeCpu, mut rc: i32, resume: u64) -> i32 {
     SE_OK
 }
 
+/// Diagnostic: a callee "returned" into the PE header, so its stack is wrong. Name the callee.
+#[cold]
+#[inline(never)]
+fn log_bad_return(callee: u64, resume: u64, rip: u64, rsp: u64) {
+    eprintln!("[bad-ret] callee=0x{callee:x} should return to 0x{resume:x} but went to 0x{rip:x} rsp=0x{rsp:x}");
+}
+
 /// Ultra-fast direct NT CALL helper for constant guest-code targets.
 #[no_mangle]
 pub unsafe extern "C" fn se_jit_call_nt_direct(c: *mut SeCpu, target: u64, resume: u64) -> i32 {
@@ -519,6 +526,9 @@ pub unsafe extern "C" fn se_jit_call_nt_direct(c: *mut SeCpu, target: u64, resum
         cpu.call_depth -= 1;
         return SE_OK;
     }
+    if cpu.rip >= 0x1_4000_0000 && cpu.rip < 0x1_4000_1000 {
+        log_bad_return(target, resume, cpu.rip, cpu.r[4]);
+    }
     nt_finish_call(c, rc, resume)
 }
 
@@ -542,6 +552,9 @@ pub unsafe extern "C" fn se_jit_call_nt_guest(c: *mut SeCpu, target: u64, resume
     if rc == SE_OK && cpu.rip == resume {
         cpu.call_depth -= 1;
         return SE_OK;
+    }
+    if cpu.rip >= 0x1_4000_0000 && cpu.rip < 0x1_4000_1000 {
+        log_bad_return(target, resume, cpu.rip, cpu.r[4]);
     }
     nt_finish_call(c, rc, resume)
 }
