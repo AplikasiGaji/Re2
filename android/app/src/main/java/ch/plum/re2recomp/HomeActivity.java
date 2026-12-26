@@ -412,7 +412,9 @@ public class HomeActivity extends Activity {
         boolean ok = ready(i);
         StringBuilder s = new StringBuilder(getString(ok ? R.string.home_ready : R.string.home_missing));
         List<Integer> dlc = GameContent.installedDlc(dirFor(id));
-        s.append("  •  DLC ").append(dlc.size()).append('/').append(GameLibrary.dlcNames(id).size());
+        s.append("  •  DLC ").append(dlc.size());
+        // RE4's id list includes packs most installs never have, so a total would read as "missing"
+        if (!id.equals("re4")) s.append('/').append(GameLibrary.dlcNames(id).size());
         return s.toString();
     }
 
@@ -544,6 +546,8 @@ public class HomeActivity extends Activity {
         d.addView(Orion.row(this, getString(R.string.downloads_driver), getString(R.string.downloads_driver_desc), "›", null,
                 () -> DriverDownloader.show(this, drv -> GamePrefs.of(this, IDS[selected]).edit()
                         .putString(VulkanDriverManager.PREF_DRIVER_MODE, "custom:" + drv.id).apply())).view);
+        d.addView(Orion.row(this, "Unduh vkd3d-proton (RE4)", "Build Android dari HansKristian-Work/vkd3d-proton", "›", null,
+                () -> RuntimeDownloader.show(this)).view);
         content.addView(d, margin(-1, -2, 0, 12));
         String report = prefs().getString(PREF_REPORT, "");
         if (!report.isEmpty()) {

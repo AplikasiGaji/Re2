@@ -7,6 +7,7 @@
  */
 #define _GNU_SOURCE
 #include "game_id.h"
+#include "mf_media.h"
 #include "w64.h"
 #include <ctype.h>
 #include <math.h>
@@ -495,6 +496,12 @@ typedef struct {
     mf_attr_kv_t kv[32];
     uint8_t wfx[24]; /* WAVEFORMATEX for IMFAudioMediaType::GetAudioFormat */
     uint64_t async_cb; /* source reader: guest IMFSourceReaderCallback, 0 = synchronous reads */
+    uint64_t istream;      /* byte stream: the game's IStream holding the movie file */
+    mfm_t *media;          /* source reader: real decoder of that file */
+    mfm_info_t info;
+    int64_t next_ts[2];    /* video, audio */
+    int eos[2];
+    int *data_refs;        /* sample and buffer: owners of buf_data when it was decoded */
 } mf_obj_t;
 
 static uint64_t g_mf_vt_attr[40];
@@ -589,6 +596,30 @@ static mf_obj_t *mf_new_audio_type(void)
     return o;
 }
 
+static mf_obj_t *mf_video_type_of(const mf_obj_t *r)
+{
+    mf_obj_t *o = mf_new_video_type();
+    if (r && r->media) {
+        mf_set_u64_raw(o, &MF_MT_FRAME_SIZE_, ((uint64_t)r->info.width << 32) | (uint32_t)r->info.height);
+        mf_set_u64_raw(o, &MF_MT_FRAME_RATE_, ((uint64_t)r->info.fps << 32) | 1u);
+        mf_set_u32_raw(o, &MF_MT_DEFAULT_STRIDE_, (uint32_t)r->info.width);
+    }
+    return o;
+}
+static mf_obj_t *mf_audio_type_of(const mf_obj_t *r)
+{
+    mf_obj_t *o = mf_new_audio_type();
+    if (r && r->media && r->info.channels) {
+        uint16_t ch = (uint16_t)r->info.channels, align = (uint16_t)(ch * 2);
+        uint32_t rate = (uint32_t)r->info.rate, avg = rate * align;
+        mf_set_u32_raw(o, &MF_MT_AUDIO_CHANNELS_, ch);
+        mf_set_u32_raw(o, &MF_MT_AUDIO_RATE_, rate);
+        memcpy(o->wfx + 2, &ch, 2); memcpy(o->wfx + 4, &rate, 4);
+        memcpy(o->wfx + 8, &avg, 4); memcpy(o->wfx + 12, &align, 2);
+    }
+    return o;
+}
+
 static void mf_QI_(CPU *c)
 {
     mf_obj_t *o = (mf_obj_t *)AP(0);
@@ -621,9 +652,16 @@ static pthread_cond_t g_mf_job_cv = PTHREAD_COND_INITIALIZER;
 static mf_job_t *g_mf_job_head, *g_mf_job_tail;
 static int g_mf_job_started;
 
+static void mf_drop_data(mf_obj_t *o)
+{
+    if (o->data_refs && __atomic_sub_fetch(o->data_refs, 1, __ATOMIC_ACQ_REL) == 0) {
+        free(o->buf_data);
+        free(o->data_refs);
+    }
+}
 static void mf_unref_sample(mf_obj_t *s)
 {
-    if (s && __atomic_sub_fetch(&s->refs, 1, __ATOMIC_ACQ_REL) <= 0) free(s);
+    if (s && __atomic_sub_fetch(&s->refs, 1, __ATOMIC_ACQ_REL) <= 0) { mf_drop_data(s); free(s); }
 }
 static uint64_t mf_cb_method(uint64_t cb, int slot) { return rd64(rd64(cb) + 8u * (unsigned)slot); }
 
@@ -679,6 +717,9 @@ static void mf_Release_(CPU *c)
     if (o->kind == 2 && r <= 0) w64_log("[mf] SourceReader::Release (reads=%u)", o->read_seq);
     if (r <= 0) {
         if (o->async_cb) mf_job_post(MF_JOB_RELEASE, o->async_cb, 0, 0, 0, NULL);
+        if (o->kind == 1 && o->istream) w64_call(c, mf_cb_method(o->istream, 2), 1, o->istream);
+        mfm_close(o->media);
+        mf_drop_data(o);
         free(o);
         RET(0);
     }
@@ -752,11 +793,12 @@ static void mf_sr_GetNativeMediaType_(CPU *c)
     if (!A(3)) RET(0x80004003u);
     if (idx > 0) { wr64(A(3), 0); RET(0xC00D36B9u); /* MF_E_NO_MORE_TYPES */ }
     if (stream == 0 || stream == 0xFFFFFFFCu) {
-        wr64(A(3), (uint64_t)(uintptr_t)mf_new_video_type());
+        wr64(A(3), (uint64_t)(uintptr_t)mf_video_type_of((mf_obj_t *)AP(0)));
         RET(0);
     }
-    if (stream == 1 || stream == 0xFFFFFFFDu) {
-        wr64(A(3), (uint64_t)(uintptr_t)mf_new_audio_type());
+    mf_obj_t *o = (mf_obj_t *)AP(0);
+    if ((stream == 1 || stream == 0xFFFFFFFDu) && !(o && o->media && !o->info.channels)) {
+        wr64(A(3), (uint64_t)(uintptr_t)mf_audio_type_of(o));
         RET(0);
     }
     wr64(A(3), 0);
@@ -767,10 +809,10 @@ static void mf_sr_GetCurrentMediaType_(CPU *c)
     uint32_t stream = AU(1);
     if (!A(2)) RET(0x80004003u);
     if (stream == 1 || stream == 0xFFFFFFFDu) {
-        wr64(A(2), (uint64_t)(uintptr_t)mf_new_audio_type());
+        wr64(A(2), (uint64_t)(uintptr_t)mf_audio_type_of((mf_obj_t *)AP(0)));
         RET(0);
     }
-    wr64(A(2), (uint64_t)(uintptr_t)mf_new_video_type());
+    wr64(A(2), (uint64_t)(uintptr_t)mf_video_type_of((mf_obj_t *)AP(0)));
     RET(0);
 }
 static void mf_buf_QI_(CPU *c)
@@ -814,14 +856,25 @@ static void mf_sample_GetTime_(CPU *c)
 }
 static void mf_sample_GetDur_(CPU *c) { if (A(1)) wr64(A(1), MF_FRAME_HNS); RET(0); }
 static void mf_sample_GetBufCount_(CPU *c) { if (A(1)) wr32(A(1), 1u); RET(0); }
+static void mf_fill_buffer(mf_obj_t *b, const mf_obj_t *s)
+{
+    b->is_audio = s->is_audio;
+    if (s->data_refs) {                       /* decoded movie frame or PCM */
+        __atomic_add_fetch(s->data_refs, 1, __ATOMIC_RELAXED);
+        b->data_refs = s->data_refs;
+        b->buf_data = s->buf_data;
+        b->buf_len = s->buf_len;
+    } else {
+        b->buf_data = s->is_audio ? g_mf_silent_pcm : g_mf_black_nv12;
+        b->buf_len  = s->is_audio ? MF_PCM_LEN : MF_NV12_LEN;
+    }
+}
 static void mf_sample_GetBufByIdx_(CPU *c)
 {
     mf_obj_t *s = (mf_obj_t *)AP(0);
     if (!s || !A(2)) RET(0x80004003u);
     mf_obj_t *b = mf_new_obj(5, g_mf_vt_buf);
-    b->is_audio = s->is_audio;
-    b->buf_data = s->is_audio ? g_mf_silent_pcm : g_mf_black_nv12;
-    b->buf_len  = s->is_audio ? MF_PCM_LEN : MF_NV12_LEN;
+    mf_fill_buffer(b, s);
     wr64(A(2), (uint64_t)(uintptr_t)b);
     RET(0);
 }
@@ -830,10 +883,49 @@ static void mf_sample_ConvertToContiguous_(CPU *c)
     mf_obj_t *s = (mf_obj_t *)AP(0);
     if (!s || !A(1)) RET(0x80004003u);
     mf_obj_t *b = mf_new_obj(5, g_mf_vt_buf);
-    b->is_audio = s->is_audio;
-    b->buf_data = s->is_audio ? g_mf_silent_pcm : g_mf_black_nv12;
-    b->buf_len  = s->is_audio ? MF_PCM_LEN : MF_NV12_LEN;
+    mf_fill_buffer(b, s);
     wr64(A(1), (uint64_t)(uintptr_t)b);
+    RET(0);
+}
+
+static void mf_read_media(CPU *c, mf_obj_t *o)
+{
+    uint32_t stream = AU(1);
+    uint64_t pActual = A(3), pFlags = A(4), pTs = A(5), pSample = A(6);
+    int has_audio = o->info.channels > 0, k;
+    if (stream == 0xFFFFFFFEu)                /* any stream: the one that is behind */
+        k = has_audio && !o->eos[1] && (o->eos[0] || o->next_ts[1] < o->next_ts[0]);
+    else
+        k = stream == 1u || stream == 0xFFFFFFFDu;
+    uint32_t actual = (uint32_t)k, flags = 0;
+    uint8_t *data = NULL;
+    uint32_t len = 0;
+    int64_t ts = o->next_ts[k];
+    int got = o->eos[k] || (k && !has_audio) ? 0 : mfm_read(o->media, k, &data, &len, &ts);
+    mf_obj_t *smp = NULL;
+    if (got == 1) {
+        smp = mf_new_sample(k, (uint64_t)ts);
+        smp->buf_data = data;
+        smp->buf_len = len;
+        smp->data_refs = malloc(sizeof *smp->data_refs);
+        *smp->data_refs = 1;
+        o->next_ts[k] = ts + 1;
+    } else {
+        o->eos[k] = 1;
+        flags = got < 0 ? 0x00000001u /* MF_SOURCE_READERF_ERROR */ : 0x00000002u /* ENDOFSTREAM */;
+        ts = o->info.duration_hns;
+    }
+    uint32_t seq = o->read_seq++;
+    if (seq < 40u || seq % 60u == 0u || flags)
+        w64_log("[mf] read #%u stream %#x -> %u flags %#x ts %lld len %u", seq, stream, actual, flags, (long long)ts, len);
+    if (o->async_cb) {
+        mf_job_post(MF_JOB_SAMPLE, o->async_cb, actual, flags, (uint64_t)ts, smp);
+        RET(0);
+    }
+    if (pActual) wr32(pActual, actual);
+    if (pFlags) wr32(pFlags, flags);
+    if (pTs) wr64(pTs, (uint64_t)ts);
+    if (pSample) wr64(pSample, (uint64_t)(uintptr_t)smp);
     RET(0);
 }
 
@@ -848,6 +940,7 @@ static void mf_sr_ReadSample_(CPU *c)
      * Deliver MF_SHIM_FRAMES (16) black NV12 + silent PCM frames (~0.53 s), then audio EOS
      * followed by video EOS so UpdateMovie drains cleanly and exits the transition movie. */
     mf_obj_t *o = (mf_obj_t *)AP(0);
+    if (o && o->media) { mf_read_media(c, o); return; }
     uint32_t stream = AU(1);
     uint64_t pActual = A(3), pFlags = A(4), pTs = A(5), pSample = A(6);
     uint32_t seq = o ? o->read_seq++ : (MF_SHIM_FRAMES * 2u);
@@ -898,7 +991,17 @@ static void mf_sr_ReadSample_(CPU *c)
     if (pSample) wr64(pSample, (uint64_t)(uintptr_t)smp);
     RET(0);
 }
-static void mf_sr_SetCurrentPos_(CPU *c) { RET(0); }
+static void mf_sr_SetCurrentPos_(CPU *c)
+{
+    mf_obj_t *o = (mf_obj_t *)AP(0);
+    if (o && o->media && A(2)) {             /* PROPVARIANT VT_I8, 100 ns units */
+        int64_t to = (int64_t)rd64(A(2) + 8);
+        mfm_seek(o->media, to);
+        o->next_ts[0] = o->next_ts[1] = to;
+        o->eos[0] = o->eos[1] = 0;
+    }
+    RET(0);
+}
 static void mf_sr_Flush_(CPU *c)
 {
     mf_obj_t *o = (mf_obj_t *)AP(0);
@@ -912,7 +1015,8 @@ static void mf_sr_GetPresAttr_(CPU *c)
     if (pv) {
         memset(AP(3), 0, 24);
         wr16(pv, 21 /* VT_UI8 */);
-        wr64(pv + 8, MF_TOTAL_DUR_HNS);
+        const mf_obj_t *o = (const mf_obj_t *)AP(0);
+        wr64(pv + 8, o && o->media ? (uint64_t)o->info.duration_hns : MF_TOTAL_DUR_HNS);
     }
     RET(0);
 }
@@ -1001,23 +1105,83 @@ static void mf_CreateMediaType_(CPU *c)
 static void mf_CreateByteStream_(CPU *c)
 {
     pthread_once(&g_mf_once, mf_init_vtables);
-    if (!A(1)) RET(0x80004003u);
-    wr64(A(1), (uint64_t)(uintptr_t)mf_new_obj(1, g_mf_vt_bs));
+    uint64_t stream = A(0), out = A(1);
+    if (!out) RET(0x80004003u);
+    mf_obj_t *o = mf_new_obj(1, g_mf_vt_bs);
+#if defined(W64_GAME_RE4)
+    if (stream) {
+        o->istream = stream;
+        w64_call(c, mf_cb_method(stream, 1), 1, stream);   /* AddRef */
+    }
+#else
+    (void)stream;
+#endif
+    wr64(out, (uint64_t)(uintptr_t)o);
     RET(0);
 }
+#if defined(W64_GAME_RE4)
+/* copy the movie out of the game's IStream into an unnamed file and open a decoder on it */
+static mfm_t *mf_open_movie(CPU *c, const mf_obj_t *bs, mfm_info_t *info)
+{
+    if (!bs || bs->kind != 1 || !bs->istream) { w64_log("[mf] the game gave no stream"); return NULL; }
+    uint64_t s = bs->istream;
+    char path[1200];
+    snprintf(path, sizeof path, "%s/movie_XXXXXX", w64_userdir);
+    int fd = mkstemp(path);
+    if (fd < 0) { w64_log("[mf] cannot create a temporary movie file"); return NULL; }
+    unlink(path);
+    enum { CHUNK = 1 << 20 };
+    uint8_t *buf = malloc(CHUNK);
+    uint32_t *got = malloc(sizeof *got);
+    int64_t size = 0;
+    uint8_t head[12] = { 0 };
+    w64_call(c, mf_cb_method(s, 5), 4, s, 0ull, 0ull /* STREAM_SEEK_SET */, 0ull);
+    while (buf && got && size < (4ll << 30)) {
+        *got = 0;
+        int32_t hr = (int32_t)w64_call(c, mf_cb_method(s, 3), 4, s, (uint64_t)(uintptr_t)buf, (uint64_t)CHUNK,
+                                       (uint64_t)(uintptr_t)got);
+        if (hr < 0 || !*got || *got > CHUNK) break;
+        if (!size) memcpy(head, buf, *got < sizeof head ? *got : sizeof head);
+        if (write(fd, buf, *got) != (ssize_t)*got) { size = 0; break; }
+        size += *got;
+    }
+    w64_call(c, mf_cb_method(s, 5), 4, s, 0ull, 0ull, 0ull);
+    free(buf);
+    free(got);
+    w64_log("[mf] movie %lld bytes, header %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x",
+            (long long)size, head[0], head[1], head[2], head[3], head[4], head[5], head[6], head[7],
+            head[8], head[9], head[10], head[11]);
+    if (size <= 0) { close(fd); return NULL; }
+    mfm_t *m = mfm_open(fd, size, info);
+    if (!m) w64_log("[mf] Android cannot decode this movie");
+    return m;
+}
+#endif
+
 static void mf_CreateSourceReader_(CPU *c)
 {
     pthread_once(&g_mf_once, mf_init_vtables);
-    if (!A(2)) RET(0x80004003u);
-    mf_obj_t *r = mf_new_obj(2, g_mf_vt_sr);
+    uint64_t out = A(2);
+    if (!out) RET(0x80004003u);
+    mf_obj_t *bs = (mf_obj_t *)AP(0);
     mf_attr_kv_t *e = mf_find_kv((mf_obj_t *)AP(1), &MF_SOURCE_READER_ASYNC_CALLBACK_, 0);
+    mf_obj_t *r = mf_new_obj(2, g_mf_vt_sr);
+#if defined(W64_GAME_RE4)
+    r->media = mf_open_movie(c, bs, &r->info);
+    if (!r->media) {                          /* no stand-in frames: tell the game it cannot be played */
+        free(r);
+        wr64(out, 0);
+        RET(0xC00D36C4u /* MF_E_UNSUPPORTED_BYTESTREAM_TYPE */);
+    }
+#else
+    (void)bs;
+#endif
     if (e && e->kind == 4 && e->val) {
         r->async_cb = e->val;
         w64_call(c, mf_cb_method(r->async_cb, 1), 1, r->async_cb);   /* AddRef */
     }
-    wr64(A(2), (uint64_t)(uintptr_t)r);
-    w64_log("[mf] MFCreateSourceReaderFromByteStream -> shim reader (%u frames, %s)", MF_SHIM_FRAMES,
-            r->async_cb ? "async" : "sync");
+    wr64(out, (uint64_t)(uintptr_t)r);
+    w64_log("[mf] source reader: %s, %s", r->media ? "MediaCodec" : "shim", r->async_cb ? "async" : "sync");
     RET(0);
 }
 static void mf_CreateDXGIDeviceManager_(CPU *c)

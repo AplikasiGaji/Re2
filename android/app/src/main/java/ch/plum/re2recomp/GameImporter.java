@@ -387,7 +387,7 @@ final class GameImporter {
         List<Integer> ids = GameContent.installedDlc(dest);
         if (ids.isEmpty()) return ctx.getString(R.string.imp_no_dlc);
         StringBuilder names = new StringBuilder();
-        for (int id : ids) names.append(names.length() > 0 ? ", " : "").append(GameContent.dlc(dest).get(id));
+        for (int id : ids) names.append(names.length() > 0 ? ", " : "").append(GameContent.dlc(dest).containsKey(id) ? GameContent.dlc(dest).get(id) : "DLC " + id);
         return ctx.getString(R.string.imp_done_dlc, ids.size(), names.toString());
     }
 

@@ -5,3 +5,6 @@
 - Import dari Download sekarang memindahkan file ke data aplikasi, file aslinya dihapus
 - Baru: Tambah game dari USB, HDD, SSD, atau SD card beserta DLC-nya
 - Pilih salin ke penyimpanan internal, atau main dari penyimpanan eksternal
+- Unduh vkd3d-proton dari menu driver; import .tar.gz dan .tar.zst
+- RE4: DLC sekarang terbaca saat import (Separate Ways, Mercenaries, kostum, senjata)
+- RE4 (uji coba): video asli game didekode dengan decoder Android, tombol Play langsung masuk game (belum tentu bisa dimainkan)

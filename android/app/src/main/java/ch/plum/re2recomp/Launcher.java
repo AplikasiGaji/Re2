@@ -661,6 +661,7 @@ public class Launcher extends Activity {
             updateSettingButtons();
         }));
         dl.setText(R.string.downloads_driver);
+        settingRow(vk, () -> RuntimeDownloader.show(this)).setText("Unduh vkd3d-proton (RE4)");
         removeDrvBtn = settingRow(vk, () -> {
             SharedPreferences p = gp();
             VulkanDriverManager.CustomDriver cd = VulkanDriverManager.findSelected(this, p);
@@ -1004,14 +1005,6 @@ public class Launcher extends Activity {
 
     private void startGame() {
         SharedPreferences p = gp();
-        if (selected(this).equals("re4")) {
-            new android.app.AlertDialog.Builder(this).setTitle("Resident Evil 4 (uji coba)")
-                    .setMessage("DirectX 12 sudah tersambung (vkd3d-proton), tetapi RE4 masih uji coba dan bisa force close. "
-                            + "Setelah mencoba, ekspor log dan kirim ke pengembang.")
-                    .setPositiveButton("Coba jalankan", (d, w) -> launchGame(p))
-                    .setNegativeButton("Batal", null).show();
-            return;
-        }
         launchGame(p);
     }
 
@@ -1041,7 +1034,7 @@ public class Launcher extends Activity {
 
     private String packLabel(String kind) {
         int n = RuntimePacks.count(GameSlots.user(this, selected(this)), kind);
-        return "Import " + kind + " (.zip) - " + (n == 0 ? "bawaan" : n + " file tersimpan, " + (kind.equals("vkd3d") ? "dipakai RE4" : "belum dipakai engine") + "; tahan untuk hapus");
+        return "Import " + kind + " (.zip/.tar.gz/.tar.zst) - " + (n == 0 ? "bawaan" : n + " file tersimpan, " + (kind.equals("vkd3d") ? "dipakai RE4" : "belum dipakai engine") + "; tahan untuk hapus");
     }
 
     private void pickPack(String kind) {

@@ -2,6 +2,7 @@
  * core.c - loader, dispatch, host-function registry, TEB/TLS, host->guest calls.
  */
 #define _GNU_SOURCE
+#include <dlfcn.h>
 #include "game_id.h"
 #include "w64.h"
 #include <errno.h>
@@ -324,7 +325,7 @@ const char *w64_hostfn_name(uint64_t va)
 
 static __thread uint64_t t_cur_slot;
 /* thread registry for the watchdog (W64_WATCH=<seconds>) */
-typedef struct { CPU *c; uint8_t *teb; volatile int64_t slot; uint64_t tid; volatile int suspend, parked; } treg_t;
+typedef struct { CPU *c; uint8_t *teb; volatile int64_t slot; uint64_t tid; volatile int suspend, parked; volatile uint64_t native; } treg_t;
 static treg_t g_threads[256];
 static int g_nthreads, g_live_threads;
 static __thread treg_t *t_reg;
@@ -501,7 +502,7 @@ void dispatch(CPU *c, uint64_t target)
         if (t_reg) {
             int64_t sv = t_reg->slot;
             if (t_reg->suspend) w64_park();
-            t_reg->slot = (int64_t)ncslot; w64_native_call(c, target); t_reg->slot = sv;
+            t_reg->slot = (int64_t)ncslot; t_reg->native = target; w64_native_call(c, target); t_reg->slot = sv;
             if (t_reg->suspend) w64_park();
         } else w64_native_call(c, target);
         return;
@@ -773,6 +774,14 @@ static void *watchdog(void *arg)
                 }
             }
             buf[o] = 0;
+            /* which native (vkd3d/DXVK) method a "COM method" thread is in */
+            Dl_info di;
+            if (t->slot >= 0 && g_slots[t->slot].name && !strcmp(g_slots[t->slot].name, "COM method")
+                    && dladdr((void *)(uintptr_t)t->native, &di) && di.dli_fname) {
+                const char *lib = strrchr(di.dli_fname, '/');
+                w64_log("[watch] tid %#llx native %s+%#llx %s", (unsigned long long)t->tid, lib ? lib + 1 : di.dli_fname,
+                        (unsigned long long)(t->native - (uint64_t)(uintptr_t)di.dli_fbase), di.dli_sname ? di.dli_sname : "");
+            }
             /* rcx/rdx/r8: inside an import these are usually its arguments (waited handle, timeout) */
             w64_log("[watch] tid %#llx rip %#llx in %s args %#llx %#llx %#llx |%s", (unsigned long long)t->tid,
                     (unsigned long long)c->rip,

@@ -8,7 +8,8 @@
 #define GAME_CONFIG "re4_config.ini"
 #define GAME_TITLE  "Resident Evil 4"
 #define GAME_APPID  2050650
-#define GAME_DLC_IDS { 0u }
+/* Keep in step with DLC_RE4 in GameContent.java. */
+#define GAME_DLC_IDS { 2109300u, 2109301u, 2109302u, 2109303u, 2109304u, 2109305u, 2109306u, 2109307u, 2109308u, 2109309u, 2109310u, 2109311u, 2109312u, 2109313u, 2109314u, 2109315u, 2109316u, 2109317u, 2197320u, 2197321u, 2197322u, 2197323u, 2197324u, 2197325u, 2197326u }
 #elif defined(W64_GAME_RE7)
 #define GAME_EXE    "re7.exe"
 #define GAME_CONFIG "re7_config.ini"

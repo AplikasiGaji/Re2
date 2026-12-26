@@ -64,7 +64,7 @@ final class GameLibrary {
     }
 
     static Map<Integer, String> dlcNames(String game) {
-        if (game.equals("re4")) return Collections.emptyMap();   // no DLC list yet; its files move with the game
+        if (game.equals("re4")) return GameContent.DLC_RE4;
         return game.equals("re7") ? GameContent.DLC_RE7 : game.equals("re3") ? GameContent.DLC_RE3 : GameContent.DLC;
     }
 

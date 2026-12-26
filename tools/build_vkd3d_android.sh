@@ -5,7 +5,7 @@
 # env: ANDROID_NDK_HOME (or CROSS_FILE to use a ready-made meson cross file)
 set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-TAG=v2.14.1
+TAG=${VKD3D_TAG:-v2.14.1}
 SRC=$ROOT/third_party/vkd3d-proton
 BD=$ROOT/build/vkd3d-arm64
 OUT=$ROOT/out/vkd3d-arm64
