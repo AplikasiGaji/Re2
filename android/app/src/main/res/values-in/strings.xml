@@ -67,4 +67,5 @@
     <string name="ext_keep">Skip salin, main dari penyimpanan eksternal</string>
     <string name="ext_keep_desc">Butuh folder game yang sudah diekstrak (bukan ZIP/RAR)</string>
     <string name="ext_must_copy">Yang ini harus disalin ke penyimpanan internal</string>
+    <string name="re4_note">RE4 bisa di-import, tapi belum bisa dimainkan: engine RE4 belum tersedia.</string>
 </resources>

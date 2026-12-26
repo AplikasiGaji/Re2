@@ -65,7 +65,7 @@ public class HomeActivity extends Activity {
     private static final String[] IDS = GameLibrary.GAMES;
     private static final String[] TITLES = { "Resident Evil 2", "Resident Evil 3", "Resident Evil 7", "Resident Evil 4" };
     private static final String[] THUMBS = { "zgAZILkUaME", null, "W1OUs3HwIuo", null };
-    private static final int[] TINT = { 0xFF7A1016, 0xFF123A63, 0xFF3D4A1E };
+    private static final int[] TINT = { 0xFF7A1016, 0xFF123A63, 0xFF3D4A1E, 0xFF5A4A2A };
     private static final String PREF_NET = "trailer_net";   // 0 off, 1 Wi-Fi only, 2 Wi-Fi and mobile data
     private static final String PREF_SOUND = "trailer_sound";
     private static final String PREF_SORT = "library_sort"; // 0 default, 1 name, 2 last played
@@ -907,6 +907,8 @@ public class HomeActivity extends Activity {
         LinearLayout p = sheet(getString(R.string.hub_found, found.size()));
         if (!found.isEmpty())
             p.addView(text(getString(R.string.ext_note), 12, Orion.WARN, false), margin(-1, -2, 0, 6));
+        if (found.stream().anyMatch(f -> f.pack.game.equals("re4")))
+            p.addView(text(getString(R.string.re4_note), 12, Orion.WARN, false), margin(-1, -2, 0, 6));
         List<CheckBox> boxes = new ArrayList<>();
         List<String> ticked = new ArrayList<>();    // one copy of each game
         for (Found f : found) {
@@ -1001,6 +1003,8 @@ public class HomeActivity extends Activity {
     private void results(List<Found> found, List<String> errors, boolean downloads) {
         LinearLayout p = sheet(getString(R.string.hub_found, found.size()));
         if (!downloads) p.addView(text(getString(R.string.hub_no_download), 12, Orion.WARN, false), margin(-1, -2, 0, 6));
+        if (found.stream().anyMatch(f -> f.pack.game.equals("re4")))
+            p.addView(text(getString(R.string.re4_note), 12, Orion.WARN, false), margin(-1, -2, 0, 6));
         if (found.stream().anyMatch(f -> f.download))
             p.addView(text(getString(R.string.hub_delete_note), 12, Orion.WARN, false), margin(-1, -2, 0, 6));
         List<Found> picks = new ArrayList<>();
@@ -1083,7 +1087,7 @@ public class HomeActivity extends Activity {
                 }
                 dest.mkdirs();
                 // files already in the app's folder are moved into place instead of stored twice
-                boolean move = f.own;
+                boolean move = f.own || f.download;     // imported files leave their old place
                 try {
                     running.install(todo, dest, move, GameImporter.freeBytes(dest), f.download);
                     if (mode == KEEP_EXTERNAL && k.base) ExternalStore.link(this, k.game, dest);
@@ -1111,7 +1115,7 @@ public class HomeActivity extends Activity {
                 for (Found f : all) if (f.download) scanned.add(f.pack);
                 GameLibrary.Cleanup c = GameLibrary.cleanup(scanned, ok,
                         Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS));
-                report.append('\n').append(getString(R.string.hub_deleted, c.freed / 1e9));
+                report.append('\n').append(getString(R.string.hub_deleted, (c.freed + running.moved) / 1e9));
                 if (!c.kept.isEmpty()) report.append('\n').append(getString(R.string.hub_kept, String.join(", ", c.kept)));
             }
             String done = last;

@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
 final class GameLibrary {
     private GameLibrary() { }
 
-    static final String[] GAMES = { "re2", "re3", "re7" };
+    static final String[] GAMES = { "re2", "re3", "re7", "re4" };    // same order as HomeActivity.TITLES
 
     interface Opener { InputStream open() throws IOException; }
     interface Channel { FileChannel open() throws IOException; }
@@ -64,6 +64,7 @@ final class GameLibrary {
     }
 
     static Map<Integer, String> dlcNames(String game) {
+        if (game.equals("re4")) return Collections.emptyMap();   // no DLC list yet; its files move with the game
         return game.equals("re7") ? GameContent.DLC_RE7 : game.equals("re3") ? GameContent.DLC_RE3 : GameContent.DLC;
     }
 
@@ -113,7 +114,7 @@ final class GameLibrary {
             if (root != null) {
                 String game = roots.get(root), rel = s.path.substring(root.length());
                 // the other games keep their own subfolders inside RE2's
-                if (rel.startsWith("re3/") || rel.startsWith("re7/")) continue;
+                if (rel.startsWith("re3/") || rel.startsWith("re4/") || rel.startsWith("re7/")) continue;
                 String where = root;
                 Pack p = games.computeIfAbsent(root, r -> new Pack(game,
                         where.isEmpty() ? label : label + "/" + where.substring(0, where.length() - 1), true));
@@ -301,6 +302,7 @@ final class GameLibrary {
         volatile boolean cancelled;
         private final Progress progress;
         private long done, total, last;
+        long moved;     // bytes whose source is gone because the file was moved
         Job(Progress progress) { this.progress = progress; }
 
         private void count(String file, long n) throws Cancelled {
@@ -313,7 +315,7 @@ final class GameLibrary {
         }
 
         /**
-         * @param move rename plain files instead of copying (only for files already in the app's own folder)
+         * @param move move plain files: rename, or else copy and delete one file at a time
          * @param free bytes available on dest's volume
          */
         void install(Pack p, File dest, boolean move, long free) throws IOException {
@@ -334,6 +336,11 @@ final class GameLibrary {
                 if (!move || p.archive != null) need += i.size;
             }
             if (need > 0 && need > free - (500L << 20)) throw new NoSpace(need, free);
+            // the two files a scan recognises a game by go last, so an interrupted move is found again
+            todo.sort(java.util.Comparator.comparing((Item i) -> {
+                String t = i.target.toLowerCase(Locale.ROOT);
+                return t.equals("re_chunk_000.pak") || t.matches("re\\d\\.exe");
+            }));
             if (p.archive == null) for (Item i : todo) copy(i, dest, move);
             else extract(p.archive, todo, dest);
             for (Item i : p.items) {
@@ -383,7 +390,11 @@ final class GameLibrary {
 
         private void copy(Item i, File dest, boolean move) throws IOException {
             File out = new File(dest, i.target), part = part(out);
-            if (move && i.src.file != null && i.src.file.renameTo(out)) { count(i.target, i.size); return; }
+            if (move && i.src.file != null) {
+                if (i.src.file.renameTo(out)) { moved += i.size; count(i.target, i.size); return; }
+                long free = dest.getUsableSpace();
+                if (free > 0 && i.size > free - (200L << 20)) throw new NoSpace(i.size, free);
+            }
             byte[] buf = new byte[1 << 20];
             try (InputStream in = i.src.opener.open(); OutputStream o = new FileOutputStream(part)) {
                 for (int n; (n = in.read(buf)) > 0; ) { o.write(buf, 0, n); count(i.target, n); }
@@ -392,6 +403,8 @@ final class GameLibrary {
                 throw e;
             }
             finish(part, out);
+            if (move && i.src.file != null && out.length() == i.src.file.length() && i.src.file.delete())
+                moved += i.size;
         }
 
         private void extract(Src archive, List<Item> todo, File dest) throws IOException {

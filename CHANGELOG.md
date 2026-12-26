@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.16
+
+- The scan finds RE4 (import only, no engine yet); files imported from Download are moved into the app.
+
 ## 0.3.15
 
 - Add games from USB, HDD, SSD or SD card, with their DLC; copy to internal storage or play from the drive.

@@ -1,4 +1,4 @@
-- Baru: Tambah game dari USB, HDD, SSD, atau SD card
-- Scan otomatis menemukan game RE2, RE3, RE7 beserta DLC-nya
-- Pilih salin ke penyimpanan internal, atau skip salin dan main dari penyimpanan eksternal
-- DLC yang terpisah otomatis ditaruh di folder game yang benar tanpa menimpa file asli
+- Scan sekarang menemukan game Resident Evil 4 (baru bisa import, belum bisa dimainkan)
+- Import dari Download sekarang memindahkan file ke data aplikasi, file aslinya dihapus
+- Baru: Tambah game dari USB, HDD, SSD, atau SD card beserta DLC-nya
+- Pilih salin ke penyimpanan internal, atau main dari penyimpanan eksternal

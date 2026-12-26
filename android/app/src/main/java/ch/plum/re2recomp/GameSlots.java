@@ -24,7 +24,7 @@ final class GameSlots {
                     f.getName().equals("re2.exe") || f.getName().equals("re_chunk_000.pak")));
             for (File f : all) {
                 String n = f.getName();
-                if (n.equals("re2") || n.equals("re3") || n.startsWith("game_")) continue;
+                if (n.equals("re2") || n.equals("re3") || n.equals("re4") || n.equals("re7") || n.startsWith("game_")) continue;
                 File to = new File(re2, n);
                 if (!to.exists()) f.renameTo(to);       // same volume: no copying
             }
