@@ -545,7 +545,7 @@ static void UnmapViewOfFile_(CPU *c)
     uintptr_t a = (uintptr_t)A(0);
     pthread_mutex_lock(&g_view_mu);
     for (int i = 0; i < g_nview; i++)
-        if (g_views[i].addr == a) { munmap((void *)a, g_views[i].len); g_views[i] = g_views[--g_nview]; break; }
+        if (g_views[i].addr == a) { w64_note_release(a, g_views[i].len, "UnmapViewOfFile"); munmap((void *)a, g_views[i].len); g_views[i] = g_views[--g_nview]; break; }
     pthread_mutex_unlock(&g_view_mu);
     RET(1);
 }

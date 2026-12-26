@@ -882,3 +882,24 @@ int w64_run_entry(void)
     w64_log("[run] entry returned %#llx", (unsigned long long)r);
     return (int)r;
 }
+
+/* ---- ring of released guest regions; unlocked on purpose, it is only read by the crash log ---- */
+static struct { uint64_t addr, size; const char *how; } g_released[512];
+static uint32_t g_nreleased;
+void w64_note_release(uint64_t addr, uint64_t size, const char *how)
+{
+    uint32_t i = __atomic_fetch_add(&g_nreleased, 1, __ATOMIC_RELAXED) % 512;
+    g_released[i].addr = addr; g_released[i].size = size; g_released[i].how = how;
+}
+const char *w64_released_lookup(uint64_t addr, uint64_t *size)
+{
+    uint32_t n = __atomic_load_n(&g_nreleased, __ATOMIC_RELAXED);
+    for (uint32_t k = 1; k <= 512 && k <= n; k++) {
+        uint32_t i = (n - k) % 512;
+        if (addr >= g_released[i].addr && addr - g_released[i].addr < g_released[i].size) {
+            *size = g_released[i].size;
+            return g_released[i].how;
+        }
+    }
+    return NULL;
+}

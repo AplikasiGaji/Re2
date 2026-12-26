@@ -5,7 +5,7 @@
 #if defined(W64_GAME_RE4)
 /* Test build only: Direct3D 12 is not wired up yet, so this is for collecting logs. */
 #define GAME_EXE    "re4.exe"
-#define GAME_CONFIG "re4_config.ini"
+#define GAME_CONFIG "local_config.ini"
 #define GAME_TITLE  "Resident Evil 4"
 #define GAME_APPID  2050650
 /* Keep in step with DLC_RE4 in GameContent.java. */

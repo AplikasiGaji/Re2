@@ -360,6 +360,7 @@ static void VirtualFree_(CPU *c)
         if ((*pp)->base == addr) {
             vreg_t *r = *pp; *pp = r->next;
             pthread_mutex_unlock(&g_vmu);
+            w64_note_release(r->base, r->size, "VirtualFree");
             if (in_arena((void *)(uintptr_t)r->base)) arena_free((void *)(uintptr_t)r->base, r->size);
             else munmap((void *)(uintptr_t)r->base, r->size);
             w64_vmem_live -= r->size;

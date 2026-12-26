@@ -86,6 +86,9 @@ extern w64_module_t g_mods[W64_MAX_MODULES];
 extern int g_nmods;
 w64_module_t *w64_module_find(const char *name);
 w64_module_t *w64_module_by_va(uint64_t va);
+/* memory the game gave back lately, for the crash log (core.c) */
+void w64_note_release(uint64_t addr, uint64_t size, const char *how);
+const char *w64_released_lookup(uint64_t addr, uint64_t *size);
 w64_module_t *w64_module_by_base(uint64_t base);
 uint64_t w64_module_export(w64_module_t *m, const char *name);   /* name may be an ordinal (< 0x10000) */
 int  w64_module_attach(w64_module_t *m);

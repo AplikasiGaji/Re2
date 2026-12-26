@@ -69,6 +69,50 @@ static void log_fault_detail(const void *uc, const void *hpc, uint64_t gva)
 #endif
 }
 
+/* A fault inside compiled code: the function start says little, the synced rip and the memory
+ * map around the bad address say what was being read. */
+static void log_fault_context(const void *uc, uint64_t addr)
+{
+#if defined(__aarch64__)
+    const mcontext_t *mc = &((const ucontext_t *)uc)->uc_mcontext;
+    uint64_t want[3] = { addr, mc->regs[5], mc->regs[10] };
+    for (int k = 0; k < 3; k++) {
+        uint64_t len = 0;
+        const char *how = w64_released_lookup(want[k], &len);
+        if (how) w64_log("[fault-map] %#llx was released by %s (%#llx bytes)",
+                         (unsigned long long)want[k], how, (unsigned long long)len);
+        FILE *f = fopen("/proc/self/maps", "r");
+        if (!f) return;
+        char line[512], prev[512] = "";
+        while (fgets(line, sizeof line, f)) {
+            unsigned long long lo = 0, hi = 0;
+            line[strcspn(line, "\n")] = 0;
+            if (sscanf(line, "%llx-%llx", &lo, &hi) != 2) continue;
+            if (want[k] < hi) {
+                if (want[k] >= lo) w64_log("[fault-map] %#llx in %s", (unsigned long long)want[k], line);
+                else w64_log("[fault-map] %#llx UNMAPPED, between [%s] and [%s]",
+                             (unsigned long long)want[k], prev, line);
+                break;
+            }
+            memcpy(prev, line, sizeof prev);
+        }
+        fclose(f);
+    }
+    if (w64_teb) {
+        uint64_t rip = w64_cpu()->rip;
+        w64_module_t *m = w64_module_by_va(rip);
+        if (m && rip >= m->base + 0x1060 && rip + 64 <= m->base + m->size)
+            for (uint64_t a = rip - 96; a < rip + 64; a += 32) {
+                char hex[70];
+                for (int i = 0; i < 32; i++) snprintf(hex + 2 * i, 3, "%02x", ((const uint8_t *)(uintptr_t)a)[i]);
+                w64_log("[fault-rip] x86[%#llx] %s", (unsigned long long)a, hex);
+            }
+    }
+#else
+    (void)uc; (void)addr;
+#endif
+}
+
 static void on_fault(int sig, siginfo_t *si, void *uc)
 {
     void *hpc = NULL;
@@ -108,6 +152,7 @@ static void on_fault(int sig, siginfo_t *si, void *uc)
 #endif
     if (w64_teb) w64_backtrace(w64_cpu());
     if (uc) log_fault_detail(uc, hpc, gva);
+    if (uc && si && (sig == SIGSEGV || sig == SIGBUS)) log_fault_context(uc, (uint64_t)(uintptr_t)si->si_addr);
     fflush(stderr);
     _exit(128 + sig);
 }
@@ -505,6 +550,38 @@ static void mkdirs(const char *path)
     mkdir(buf, 0777);
 }
 
+#if defined(W64_GAME_RE4)
+/* RE4 reads <game dir>/local_config.ini (DirectX 12). Keep the player's settings and change only the
+ * window size; the result goes to game_overlay/, so the PC folder is not touched. */
+static void seed_re4_config(const char *userdir, int sw, int sh)
+{
+    char dir[1400], p[1500], src[1500], tmp[1510], line[1024], res[96];
+    snprintf(dir, sizeof dir, "%s/game_overlay", userdir);
+    mkdirs(dir);
+    snprintf(p, sizeof p, "%s/" GAME_CONFIG, dir);
+    snprintf(tmp, sizeof tmp, "%s.tmp", p);
+    snprintf(src, sizeof src, "%s/" GAME_CONFIG, w64_gamedir);
+    FILE *in = fopen(p, "rb");
+    if (!in) in = fopen(src, "rb");
+    FILE *out = fopen(tmp, "wb");
+    if (!out) { if (in) fclose(in); return; }
+    snprintf(res, sizeof res, "NormalWindowResolution=(%d.000000,%d.000000)\r\nFullScreenMode=false\r\n", sw, sh);
+    int have_render = 0, have_cfg = 0;
+    while (in && fgets(line, sizeof line, in)) {
+        line[strcspn(line, "\r\n")] = 0;
+        if (!strncmp(line, "NormalWindowResolution=", 23) || !strncmp(line, "FullScreenMode=", 15)) continue;
+        if (strstr(line, "[Render]")) have_render = 1;
+        fprintf(out, "%s\r\n", line);
+        if (strstr(line, "[RenderConfig]") && !have_cfg) { fputs(res, out); have_cfg = 1; }
+    }
+    if (in) fclose(in);
+    if (!have_render) fputs("[Render]\r\nCapability=DirectX12\r\n", out);
+    if (!have_cfg) fprintf(out, "[RenderConfig]\r\n%s", res);
+    if (fclose(out) || rename(tmp, p)) { w64_log("[android] cannot write " GAME_CONFIG); return; }
+    w64_log("[android] set " GAME_CONFIG " window %dx%d", sw, sh);
+}
+#endif
+
 /* Seed re2_config.ini into <userdir>/game_overlay/ on first run or whenever the user
  * switches Resolution, Graphics Preset, or FPS cap in the launcher (original PC folder stays RO).
  * Uses exact RE Engine DX11 INI keys & inverted boolean indices (0 = On, 1 = Off) verified on device. */
@@ -743,7 +820,12 @@ __attribute__((visibility("default"))) int SDL_main(int argc, char *argv[])
     char scr[32];
     snprintf(scr, sizeof scr, "%dx%d", g_sw, g_sh);
     setenv("W64_SCREEN", scr, 1);
+#if defined(W64_GAME_RE4)
+    seed_re4_config(w64_userdir, g_sw, g_sh);   /* the RE2 keys below mean nothing to RE4 */
+    (void)seed_re2_config;
+#else
     seed_re2_config(w64_userdir, g_sw, g_sh, fps_cap, preset);
+#endif
 
     /* Self-describing startup diagnostic header (also persisted for 1-Tap Copy Log). */
     w64_log("[diag] GPU: %s", re2GetDetectedGpu());
