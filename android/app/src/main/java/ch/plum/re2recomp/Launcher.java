@@ -1041,7 +1041,7 @@ public class Launcher extends Activity {
 
     private String packLabel(String kind) {
         int n = RuntimePacks.count(GameSlots.user(this, selected(this)), kind);
-        return "Import " + kind + " (.zip) - " + (n == 0 ? "bawaan" : n + " file tersimpan, belum dipakai engine; tahan untuk hapus");
+        return "Import " + kind + " (.zip) - " + (n == 0 ? "bawaan" : n + " file tersimpan, " + (kind.equals("vkd3d") ? "dipakai RE4" : "belum dipakai engine") + "; tahan untuk hapus");
     }
 
     private void pickPack(String kind) {

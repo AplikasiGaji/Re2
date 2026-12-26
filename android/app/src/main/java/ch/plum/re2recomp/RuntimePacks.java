@@ -10,6 +10,29 @@ final class RuntimePacks {
 
     private static File dir(File user, String kind) { return new File(user, "runtime/" + kind); }
 
+    private static final String[] VKD3D = { "libvkd3d-proton-d3d12core.so", "libvkd3d-proton-d3d12.so" };
+
+    /** dlopen cannot use shared storage: copy vkd3d-proton (import first, else APK assets) into app storage.
+     *  Returns that folder, or null when either library is missing. */
+    static String stageVkd3d(android.content.Context c, File user) {
+        File to = new File(c.getFilesDir(), "runtime/vkd3d");
+        to.mkdirs();
+        boolean imported = true;
+        for (String n : VKD3D) imported &= new File(dir(user, "vkd3d"), n).isFile();
+        byte[] buf = new byte[65536];
+        for (String n : VKD3D) {
+            try (InputStream in = imported ? new FileInputStream(new File(dir(user, "vkd3d"), n))
+                                           : c.getAssets().open("runtime/vkd3d/" + n);
+                 OutputStream out = new FileOutputStream(new File(to, n))) {
+                for (int k; (k = in.read(buf)) > 0; ) out.write(buf, 0, k);
+            } catch (IOException e) {
+                android.util.Log.w("RE2Recomp", "vkd3d: " + n + ": " + e);
+                return null;
+            }
+        }
+        return to.getAbsolutePath();
+    }
+
     static int count(File user, String kind) {
         String[] f = dir(user, kind).list();
         return f == null ? 0 : f.length;

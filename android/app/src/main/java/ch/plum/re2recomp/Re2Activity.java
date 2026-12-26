@@ -289,6 +289,11 @@ public class Re2Activity extends SDLActivity {
         lp.preferredRefreshRate = refreshFor(fpsCap);
         getWindow().setAttributes(lp);
 
+        if ("re4".equals(gameId())) {
+            String vkd3d = RuntimePacks.stageVkd3d(this, GameSlots.user(this, gameId()));
+            if (vkd3d != null) nativeSetenv("W64_VKD3D_DIR", vkd3d);
+        }
+
         /* Vulkan driver selection (Auto / Bundled Turnip / System / Custom .zip/.so) */
         File vkTmp = new File(getCacheDir(), "adrenotools");
         vkTmp.mkdirs();

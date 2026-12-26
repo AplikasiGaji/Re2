@@ -51,11 +51,36 @@ static void range_init(void)
     dl_iterate_phdr(phdr_cb, (void *)(uintptr_t)&range_init);
     if (!g_code_hi) w64_fatal(NULL, "native_call: own image not found");
 }
+/* code of dlopened libraries whose COM objects the guest calls (vkd3d-proton) */
+static struct { uint64_t lo, hi; } g_extra[4];
+static int g_nextra;
+static int extra_cb(struct dl_phdr_info *info, size_t size, void *needle)
+{
+    (void)size;
+    if (!info->dlpi_name || !strstr(info->dlpi_name, needle)) return 0;
+    for (int i = 0; i < info->dlpi_phnum; i++) {
+        const ElfW(Phdr) *p = &info->dlpi_phdr[i];
+        if (p->p_type != PT_LOAD || !(p->p_flags & PF_X) || g_nextra >= 4) continue;
+        g_extra[g_nextra].lo = info->dlpi_addr + p->p_vaddr;
+        g_extra[g_nextra].hi = g_extra[g_nextra].lo + p->p_memsz;
+        __atomic_store_n(&g_nextra, g_nextra + 1, __ATOMIC_RELEASE);
+    }
+    return 0;
+}
+/* call once per library set, before the guest can reach it; returns the number of code ranges */
+int w64_native_add_library(const char *needle)
+{
+    dl_iterate_phdr(extra_cb, (void *)needle);
+    return g_nextra;
+}
 int w64_native_code(uint64_t va)
 {
     if (!g_code_hi) range_init();
     /* lifted guest code never shares addresses with the host image */
-    return va >= g_code_lo && va < g_code_hi;
+    if (va >= g_code_lo && va < g_code_hi) return 1;
+    for (int i = 0, n = __atomic_load_n(&g_nextra, __ATOMIC_ACQUIRE); i < n; i++)
+        if (va >= g_extra[i].lo && va < g_extra[i].hi) return 1;
+    return 0;
 }
 int w64_native_image(uint64_t va) { if (!g_code_hi) range_init(); return va >= g_img_lo && va < g_img_hi; }
 
@@ -104,7 +129,7 @@ typedef uint64_t (*ncall_t)(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, ui
  * avoiding 768-byte SeCpu<->CPU + XMM copy on thousands of per-frame D3D11 calls. */
 int w64_native_call_fast_r(uint64_t *r, uint64_t fn)
 {
-    if (__builtin_expect(!g_code_hi || fn < g_code_lo || fn >= g_code_hi, 0))
+    if (__builtin_expect(!g_code_hi || !w64_native_code(fn), 0))
         return 0;
     uint32_t ci = (uint32_t)((fn >> 4) ^ (fn >> 10)) & 63u;
     int kind = 0;

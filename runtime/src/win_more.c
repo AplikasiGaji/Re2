@@ -293,9 +293,6 @@ static void WindowsCompareStringOrdinal_(CPU *c)
     RET(0);
 }
 
-static void D3D12Unsup_(CPU *c) { RET(0x887A0004u); } /* DXGI_ERROR_UNSUPPORTED */
-static void D3D12CreateDevice_(CPU *c) { if (A(3)) wr64(A(3), 0); RET(0x887A0004u); }
-
 static const w64_export_t more_exports[] = {
     { "OLEAUT32.dll", "#2", SysAllocString_ }, { "OLEAUT32.dll", "SysAllocString", SysAllocString_ },
     { "OLEAUT32.dll", "#4", SysAllocStringLen_ }, { "OLEAUT32.dll", "SysAllocStringLen", SysAllocStringLen_ },
@@ -387,14 +384,6 @@ static const w64_export_t more_exports[] = {
     { "combase.dll", "WindowsGetStringRawBuffer", WindowsGetStringRawBuffer_ },
     { "combase.dll", "WindowsCompareStringOrdinal", WindowsCompareStringOrdinal_ },
     { "d3d11.dll", "D3D11On12CreateDevice", OleNotImpl_ },
-    { "d3d12.dll", "#101", D3D12CreateDevice_ },
-    { "d3d12.dll", "D3D12CreateDevice", D3D12CreateDevice_ },
-    { "d3d12.dll", "#102", D3D12Unsup_ },
-    { "d3d12.dll", "D3D12GetDebugInterface", D3D12Unsup_ },
-    { "d3d12.dll", "D3D12SerializeRootSignature", D3D12Unsup_ },
-    { "d3d12.dll", "D3D12SerializeVersionedRootSignature", D3D12Unsup_ },
-    { "d3d12.dll", "D3D12CreateRootSignatureDeserializer", D3D12Unsup_ },
-    { "d3d12.dll", "D3D12CreateVersionedRootSignatureDeserializer", D3D12Unsup_ },
     { "IPHLPAPI.DLL", "IcmpCreateFile", FailInvalidHandle_ },
     { "IPHLPAPI.DLL", "IcmpSendEcho", ret0 },
     { "IPHLPAPI.DLL", "IcmpCloseHandle", Ok1_ },
