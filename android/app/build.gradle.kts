@@ -13,7 +13,7 @@ android {
         minSdk = 29
         targetSdk = 35
         versionCode = System.getenv("RE2_VERSION_CODE")?.toInt() ?: 25
-        versionName = "0.3.17"
+        versionName = "0.3.18"
         ndk { abiFilters += "arm64-v8a" }
         val isLazy = System.getenv("RE2_LAZY_JIT") != "0"
         buildConfigField("boolean", "LAZY_JIT", isLazy.toString())

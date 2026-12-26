@@ -253,6 +253,14 @@ static void ucrt_wcstoul_(CPU *c)
     if (A(1)) wr64(A(1), (uint64_t)(uintptr_t)(ws + (end - u)));
     free(u); RET(r);
 }
+static void ucrt_strtoull_(CPU *c)
+{
+    const char *s = AS(0);
+    char *end = NULL;
+    uint64_t r = (uint64_t)strtoull(s, &end, AI(2));
+    if (A(1)) wr64(A(1), (uint64_t)(uintptr_t)end);
+    RET(r);
+}
 static void ucrt_wcstoui64_(CPU *c)
 {
     const uint16_t *ws = AW(0);
@@ -648,6 +656,7 @@ static const w64_export_t ucrt_exports[] = {
     { "api-ms-win-crt-convert-l1-1-0.dll", "wcstod", ucrt_wcstod_ },
     { "api-ms-win-crt-convert-l1-1-0.dll", "wcstoul", ucrt_wcstoul_ },
     { "api-ms-win-crt-convert-l1-1-0.dll", "_wcstoui64", ucrt_wcstoui64_ },
+    { "api-ms-win-crt-convert-l1-1-0.dll", "strtoull", ucrt_strtoull_ },
     /* utility */
     { "api-ms-win-crt-utility-l1-1-0.dll", "srand", ucrt_srand_ },
     { "api-ms-win-crt-utility-l1-1-0.dll", "rand", ucrt_rand_ },

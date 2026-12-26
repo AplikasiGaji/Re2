@@ -162,7 +162,15 @@ static void GetRestrictedErrorInfo_(CPU *c) { if (A(0)) wr64(A(0), 0); RET(1); }
 typedef struct { uint32_t len; uint32_t flags; const uint16_t *ptr; } w64_hstr_t;
 static void RoInitialize_(CPU *c) { RET(0); } /* S_OK */
 static void RoUninitialize_(CPU *c) { RETV(); }
-static void RoNotReg_(CPU *c) { if (A(2)) wr64(A(2), 0); RET(0x80040154u); } /* REGDB_E_CLASSNOTREG */
+static void RoNotReg_(CPU *c)
+{
+    const w64_hstr_t *h = (const w64_hstr_t *)AP(0);    /* which WinRT class the game wants */
+    char *name = h && h->ptr ? w16_to_utf8(h->ptr, (int)h->len) : NULL;
+    w64_log("[winrt] RoGetActivationFactory(%s) not registered", name ? name : "?");
+    free(name);
+    if (A(2)) wr64(A(2), 0);
+    RET(0x80040154u);                                   /* REGDB_E_CLASSNOTREG */
+}
 static void RoActivateInstance_(CPU *c) { if (A(1)) wr64(A(1), 0); RET(0x80040154u); }
 static void WindowsCreateString_(CPU *c)
 {

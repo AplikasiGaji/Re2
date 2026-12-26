@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.18
+
+- RE4 test: add `strtoull`; log the WinRT class requested before the start-up crash.
+
 ## 0.3.17
 
 - RE4 test launch (libre4main.so) to collect logs. Direct3D 12 is not wired up; RE4 is not playable.
