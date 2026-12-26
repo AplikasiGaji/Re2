@@ -26,11 +26,20 @@ final class RuntimePacks {
         tmp.mkdirs();
         File[] old = tmp.listFiles();
         if (old != null) for (File x : old) x.delete();
-        ZipInputStream zip = new ZipInputStream(in);
+        PushbackInputStream head = new PushbackInputStream(in, 4);
+        byte[] magic = new byte[4];
+        int got4 = 0;
+        for (int n; got4 < 4 && (n = head.read(magic, got4, 4 - got4)) > 0; ) got4 += n;
+        head.unread(magic, 0, got4);
+        if (got4 < 4 || magic[0] != 'P' || magic[1] != 'K')
+            throw new IOException("harus .zip berisi .so Android arm64 (.tar.gz / .tar.zst tidak dibaca)");
+        ZipInputStream zip = new ZipInputStream(head);
+        boolean dll = false;
         byte[] buf = new byte[65536];
         long total = 0;
         for (ZipEntry e; (e = zip.getNextEntry()) != null; ) {
             String name = new File(e.getName()).getName();   // drops any path: no zip slip
+            if (!e.isDirectory() && name.toLowerCase(Locale.ROOT).endsWith(".dll")) dll = true;
             if (e.isDirectory() || !name.endsWith(".so")) continue;
             File out = new File(tmp, name);
             try (OutputStream os = new FileOutputStream(out)) {
@@ -42,7 +51,9 @@ final class RuntimePacks {
             if (!arm64(out)) throw new IOException(name + " bukan library arm64");
         }
         String[] got = tmp.list();
-        if (got == null || got.length == 0) throw new IOException("tidak ada file .so (DLL Windows tidak didukung)");
+        if (got == null || got.length == 0) throw new IOException(dll
+            ? "ini paket DLL Windows (x86/x64), butuh build .so Android arm64"
+            : "tidak ada file .so di dalam zip");
         remove(user, kind);
         to.delete();
         if (!tmp.renameTo(to)) throw new IOException("gagal menyimpan");

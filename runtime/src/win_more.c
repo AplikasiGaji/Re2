@@ -7,6 +7,7 @@
 #define _GNU_SOURCE
 #include "w64.h"
 #include <strings.h>
+#include <pthread.h>
 #include <time.h>
 #include <unistd.h>
 
@@ -162,10 +163,62 @@ static void GetRestrictedErrorInfo_(CPU *c) { if (A(0)) wr64(A(0), 0); RET(1); }
 typedef struct { uint32_t len; uint32_t flags; const uint16_t *ptr; } w64_hstr_t;
 static void RoInitialize_(CPU *c) { RET(0); } /* S_OK */
 static void RoUninitialize_(CPU *c) { RETV(); }
+#ifdef W64_GAME_RE4
+/* RE4 asks for the Windows GameBar statics at boot and reads through the result without a usable
+ * fallback (null read right after RoGetActivationFactory). Hand it an inert factory: never visible,
+ * never redirecting input, events never fire. Static object, so AddRef/Release are no-ops. */
+static uint64_t g_gamebar_vtbl[12], g_gamebar_obj;
+static pthread_once_t g_gamebar_once = PTHREAD_ONCE_INIT;
+
+static void GbQueryInterface_(CPU *c)
+{
+    static const uint8_t unk[16]  = { 0,0,0,0, 0,0, 0,0, 0xC0,0,0,0,0,0,0,0x46 };
+    static const uint8_t insp[16] = { 0xE0,0xE2,0x86,0xAF, 0x2D,0xB1, 0x6A,0x4C, 0x9C,0x5A,0xD7,0xAA,0x65,0x10,0x1E,0x90 };
+    static const uint8_t agile[16]= { 0x94,0x2B,0xEA,0x94, 0xCC,0xE9, 0xE0,0x49, 0xC0,0xFF,0xEE,0x64,0xCA,0x8F,0x5B,0x90 };
+    const void *iid = AP(1);
+    if (!A(2)) RET(0x80004003u);                        /* E_POINTER */
+    if (iid && (!memcmp(iid, unk, 16) || !memcmp(iid, insp, 16) || !memcmp(iid, agile, 16))) {
+        wr64(A(2), A(0));
+        RET(0);
+    }
+    wr64(A(2), 0);
+    RET(0x80004002u);                                   /* E_NOINTERFACE */
+}
+static void GbRef_(CPU *c) { RET(1); }
+static void GbGetIids_(CPU *c) { if (A(1)) wr32(A(1), 0); if (A(2)) wr64(A(2), 0); RET(0); }
+static void GbNull64_(CPU *c) { if (A(1)) wr64(A(1), 0); RET(0); }
+static void GbZero32_(CPU *c) { if (A(1)) wr32(A(1), 0); RET(0); }
+static void GbAddEvent_(CPU *c) { if (A(2)) wr64(A(2), 1); RET(0); }
+static void GbRemoveEvent_(CPU *c) { RET(0); }
+static void GbGetFalse_(CPU *c) { if (A(1)) *(uint8_t *)AP(1) = 0; RET(0); }
+
+static void gamebar_init(void)
+{
+    static const struct { const char *name; w64_fn fn; } m[12] = {
+        { "GameBar#QueryInterface", GbQueryInterface_ }, { "GameBar#AddRef", GbRef_ }, { "GameBar#Release", GbRef_ },
+        { "GameBar#GetIids", GbGetIids_ }, { "GameBar#GetRuntimeClassName", GbNull64_ }, { "GameBar#GetTrustLevel", GbZero32_ },
+        { "GameBar#add_VisibilityChanged", GbAddEvent_ }, { "GameBar#remove_VisibilityChanged", GbRemoveEvent_ },
+        { "GameBar#add_IsInputRedirectedChanged", GbAddEvent_ }, { "GameBar#remove_IsInputRedirectedChanged", GbRemoveEvent_ },
+        { "GameBar#get_Visible", GbGetFalse_ }, { "GameBar#get_IsInputRedirected", GbGetFalse_ },
+    };
+    for (int i = 0; i < 12; i++) g_gamebar_vtbl[i] = w64_hostfn(m[i].name, m[i].fn);
+    g_gamebar_obj = (uint64_t)(uintptr_t)g_gamebar_vtbl;
+}
+#endif
+
 static void RoNotReg_(CPU *c)
 {
     const w64_hstr_t *h = (const w64_hstr_t *)AP(0);    /* which WinRT class the game wants */
     char *name = h && h->ptr ? w16_to_utf8(h->ptr, (int)h->len) : NULL;
+#ifdef W64_GAME_RE4
+    if (name && A(2) && !strcmp(name, "Windows.Gaming.UI.GameBar")) {
+        free(name);
+        pthread_once(&g_gamebar_once, gamebar_init);
+        wr64(A(2), (uint64_t)(uintptr_t)&g_gamebar_obj);
+        w64_log("[winrt] Windows.Gaming.UI.GameBar -> inert stub");
+        RET(0);
+    }
+#endif
     w64_log("[winrt] RoGetActivationFactory(%s) not registered", name ? name : "?");
     free(name);
     if (A(2)) wr64(A(2), 0);
