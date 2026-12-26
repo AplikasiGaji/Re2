@@ -56,6 +56,8 @@ final class GameSlots {
     /** Game files: an existing folder on any volume, else a new one on the volume with most space. */
     static File folder(Activity a, String game) {
         if (re2(game)) return Launcher.re2Dir(a);
+        File external = ExternalStore.linked(a, game);
+        if (external != null) return external;
         for (File base : Launcher.allImportDirs(a)) {
             File d = new File(base, game);
             if (d.isDirectory()) return d;

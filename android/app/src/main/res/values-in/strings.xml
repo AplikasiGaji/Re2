@@ -57,4 +57,14 @@
     <string name="hub_save_folder">Folder save</string>
     <string name="deadzone_left">Dead zone stik kiri: %1$d%%</string>
     <string name="deadzone_right">Dead zone stik kanan: %1$d%%</string>
+    <string name="ext_add">Tambah game dari USB / HDD / SSD / SD card</string>
+    <string name="ext_add_desc">Scan penyimpanan eksternal untuk game dan DLC</string>
+    <string name="ext_access_desc">Butuh izin akses semua file untuk membaca penyimpanan eksternal.</string>
+    <string name="ext_none">Penyimpanan eksternal tidak ditemukan. Colok drive dan pastikan muncul di file manager Android.</string>
+    <string name="ext_note">Kalau game tetap di drive, jangan cabut drive saat bermain.</string>
+    <string name="ext_copy">Salin ke penyimpanan internal</string>
+    <string name="ext_copy_desc">File asli tetap ada di drive</string>
+    <string name="ext_keep">Skip salin, main dari penyimpanan eksternal</string>
+    <string name="ext_keep_desc">Butuh folder game yang sudah diekstrak (bukan ZIP/RAR)</string>
+    <string name="ext_must_copy">Yang ini harus disalin ke penyimpanan internal</string>
 </resources>

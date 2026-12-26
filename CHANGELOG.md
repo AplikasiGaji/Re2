@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.15
+
+- Add games from USB, HDD, SSD or SD card, with their DLC; copy to internal storage or play from the drive.
+
 ## 0.3.14
 
 - Update sheet when the app opens, with the changes and the download size; "Version and updates" page with Stable/Testing channels.

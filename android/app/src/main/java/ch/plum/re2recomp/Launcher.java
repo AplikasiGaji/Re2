@@ -139,6 +139,8 @@ public class Launcher extends Activity {
     }
 
     static File re2Dir(Activity a) {
+        File external = ExternalStore.linked(a, "re2");
+        if (external != null) return external;
         for (File d : allImportDirs(a)) {
             if (GameImporter.installed(d)) return d;
         }

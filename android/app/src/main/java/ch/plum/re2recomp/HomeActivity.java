@@ -827,6 +827,7 @@ public class HomeActivity extends Activity {
         LinearLayout p = sheet(getString(R.string.hub_add));
         option(p, "⟳  " + getString(R.string.hub_scan) + "  ★", getString(R.string.hub_scan_desc), this::startScan)
                 .requestFocus();
+        option(p, "💾  " + getString(R.string.ext_add), getString(R.string.ext_add_desc), this::startExternalScan);
         option(p, "📁  " + getString(R.string.hub_folder), getString(R.string.hub_folder_desc), this::pickFolder);
         option(p, "🗜  " + getString(R.string.hub_pack), getString(R.string.hub_pack_desc), this::pickPack);
         option(p, "➕  " + getString(R.string.hub_import_dlc), getString(R.string.hub_dlc_desc), this::pickDlc);
@@ -850,6 +851,7 @@ public class HomeActivity extends Activity {
 
     /** Downloads needs a permission from Android 10 on; without it only the app's own folder can be scanned. */
     private void startScan() {
+        externalWanted = false;
         if (canRead()) { scan(); return; }
         LinearLayout p = sheet(getString(R.string.hub_access));
         p.addView(text(getString(R.string.hub_access_desc), 13, Orion.INK_SOFT, false), margin(-1, -2, 0, 10));
@@ -857,6 +859,85 @@ public class HomeActivity extends Activity {
         p.addView(allow, margin(-2, -2, 0, 14));
         p.addView(button(getString(R.string.hub_app_only), false, this::scan), margin(-2, -2, 0, 8));
         allow.requestFocus();
+    }
+
+    // ---- USB / HDD / SSD / SD card ----------------------------------------------------------------------------
+
+    private boolean externalWanted;    // what to scan once access is granted
+
+    private void startExternalScan() {
+        if (canRead()) { scanExternal(); return; }
+        externalWanted = true;
+        LinearLayout p = sheet(getString(R.string.hub_access));
+        p.addView(text(getString(R.string.ext_access_desc), 13, Orion.INK_SOFT, false), margin(-1, -2, 0, 10));
+        TextView allow = button(getString(R.string.hub_allow), true, this::askAccess);
+        p.addView(allow, margin(-2, -2, 0, 14));
+        p.addView(button(getString(R.string.btn_cancel), false, () -> { externalWanted = false; dismiss(); }),
+                margin(-2, -2, 0, 8));
+        allow.requestFocus();
+    }
+
+    private void accessGranted() {
+        waitingForAccess = false;
+        if (externalWanted) { externalWanted = false; scanExternal(); }
+        else scan();
+    }
+
+    private void scanExternal() {
+        java.util.Map<File, String> volumes = ExternalStore.volumes(this);
+        if (volumes.isEmpty()) { message(getString(R.string.ext_add), getString(R.string.ext_none)); return; }
+        LinearLayout p = sheet(getString(R.string.hub_scanning));
+        TextView stage = text("", 13, Orion.INK_SOFT, false);
+        p.addView(stage, margin(-1, -2, 0, 10));
+        p.addView(new ProgressBar(this), margin(-2, -2, 0, 10));
+        View mine = overlay;
+        new Thread(() -> {
+            List<Found> found = new ArrayList<>();
+            List<String> errors = new ArrayList<>();
+            for (java.util.Map.Entry<File, String> v : volumes.entrySet()) {
+                ui.post(() -> stage.setText(v.getValue() + "\n" + v.getKey().getPath()));
+                for (GameLibrary.Pack k : GameLibrary.analyze(GameLibrary.walk(v.getKey()), v.getValue(), errors))
+                    found.add(new Found(k, false));
+            }
+            ui.post(() -> { if (overlay == mine) externalResults(found, errors); });
+        }, "scan-external").start();
+    }
+
+    private void externalResults(List<Found> found, List<String> errors) {
+        LinearLayout p = sheet(getString(R.string.hub_found, found.size()));
+        if (!found.isEmpty())
+            p.addView(text(getString(R.string.ext_note), 12, Orion.WARN, false), margin(-1, -2, 0, 6));
+        List<CheckBox> boxes = new ArrayList<>();
+        List<String> ticked = new ArrayList<>();    // one copy of each game
+        for (Found f : found) {
+            GameLibrary.Pack k = f.pack;
+            StringBuilder s = new StringBuilder("RE ").append(k.game.substring(2)).append("  •  ")
+                    .append(k.base ? getString(R.string.hub_game) : "DLC");
+            if (!k.dlc.isEmpty()) s.append("  •  DLC ×").append(k.dlc.size());
+            s.append(String.format("  •  %.2f GB", k.bytes() / 1e9)).append('\n').append(k.label);
+            for (int id : k.dlc) s.append("\n   + ").append(GameLibrary.dlcNames(k.game).get(id));
+            CheckBox box = new CheckBox(this);
+            box.setText(s);
+            box.setTextColor(Orion.INK);
+            box.setTextSize(12);
+            box.setChecked(!k.base || !ticked.contains(k.game));
+            if (k.base) ticked.add(k.game);
+            p.addView(box, margin(-1, -2, 0, 6));
+            boxes.add(box);
+        }
+        if (found.isEmpty()) p.addView(text(getString(R.string.hub_nothing), 13, Orion.INK_SOFT, false), margin(-1, -2, 0, 10));
+        for (String e : errors) p.addView(text("⚠ " + e, 11, Orion.DANGER, false), margin(-1, -2, 0, 4));
+        java.util.function.IntConsumer go = mode -> {
+            List<Found> chosen = new ArrayList<>();
+            for (int i = 0; i < boxes.size(); i++) if (boxes.get(i).isChecked()) chosen.add(found.get(i));
+            if (!chosen.isEmpty()) install(chosen, found, mode);
+        };
+        if (!found.isEmpty()) {
+            option(p, getString(R.string.ext_copy), getString(R.string.ext_copy_desc), () -> go.accept(TO_INTERNAL))
+                    .requestFocus();
+            option(p, getString(R.string.ext_keep), getString(R.string.ext_keep_desc), () -> go.accept(KEEP_EXTERNAL));
+        }
+        p.addView(button(getString(R.string.btn_cancel), false, this::dismiss), margin(-2, -2, 0, 12));
     }
 
     private void askAccess() {
@@ -874,7 +955,7 @@ public class HomeActivity extends Activity {
     }
 
     @Override public void onRequestPermissionsResult(int req, String[] names, int[] results) {
-        if (req == ASK_READ && canRead()) { waitingForAccess = false; scan(); }
+        if (req == ASK_READ && canRead()) accessGranted();
     }
 
     /** One pack found by a scan, with where it lies. */
@@ -960,7 +1041,11 @@ public class HomeActivity extends Activity {
 
     // ---- installing -------------------------------------------------------------------------------------------
 
-    private void install(List<Found> chosen, List<Found> all) {
+    private static final int NORMAL = 0, TO_INTERNAL = 1, KEEP_EXTERNAL = 2;
+
+    private void install(List<Found> chosen, List<Found> all) { install(chosen, all, NORMAL); }
+
+    private void install(List<Found> chosen, List<Found> all, int mode) {
         chosen.sort((a, b) -> Boolean.compare(b.pack.base, a.pack.base));     // games before their DLC
         LinearLayout p = sheet(getString(R.string.hub_importing));
         TextView status = text("", 12, Orion.INK_SOFT, false);
@@ -983,12 +1068,25 @@ public class HomeActivity extends Activity {
             java.util.Set<GameLibrary.Pack> ok = new java.util.HashSet<>();
             for (Found f : chosen) {
                 GameLibrary.Pack k = f.pack;
-                File dest = dirFor(k.game);
+                File dest;
+                GameLibrary.Pack todo = k;
+                if (mode == KEEP_EXTERNAL) {
+                    dest = k.base ? ExternalStore.root(k) : ExternalStore.linked(this, k.game);
+                    if (dest == null) {     // zipped, or DLC of a game that is not on the drive
+                        report.append("✗ ").append(k.label).append(": ").append(getString(R.string.ext_must_copy)).append('\n');
+                        continue;
+                    }
+                    todo = ExternalStore.missing(k, dest);
+                } else {
+                    if (k.base) ExternalStore.unlink(this, k.game);
+                    dest = k.base && mode == TO_INTERNAL ? ExternalStore.internalDir(this, k.game) : dirFor(k.game);
+                }
                 dest.mkdirs();
                 // files already in the app's folder are moved into place instead of stored twice
                 boolean move = f.own;
                 try {
-                    running.install(k, dest, move, GameImporter.freeBytes(dest), f.download);
+                    running.install(todo, dest, move, GameImporter.freeBytes(dest), f.download);
+                    if (mode == KEEP_EXTERNAL && k.base) ExternalStore.link(this, k.game, dest);
                     if (f.download) ok.add(k);
                     last = k.game;
                     report.append("✓ ").append(k.label).append('\n');
@@ -1182,7 +1280,7 @@ public class HomeActivity extends Activity {
         for (int i = 0; i < IDS.length; i++) if (IDS[i].equals(Launcher.selected(this))) selected = i;
         for (java.io.File base : Launcher.allImportDirs(this)) new java.io.File(base, "re4").mkdirs();
         if (overlay == null) rebuild();
-        if (waitingForAccess && canRead()) { waitingForAccess = false; scan(); }
+        if (waitingForAccess && canRead()) accessGranted();
     }
 
     @Override protected void onPause() {

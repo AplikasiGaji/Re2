@@ -1,6 +1,4 @@
-- Popup pembaruan saat aplikasi dibuka, lengkap dengan rincian perubahan dan ukuran unduhan
-- Halaman baru "Versi dan pembaruan": saluran Stabil atau Uji coba, periksa saat dibuka
-- Pengaturan HUD di launcher: tata letak, ukuran, opasitas, latar, dan kunci
-- HUD bisa digeser dengan jari; ketuk untuk membuka pengaturannya
-- Pilihan tema dengan pratinjau dan warna bernama
-- Pengaturan dua panel dengan pencarian
+- Baru: Tambah game dari USB, HDD, SSD, atau SD card
+- Scan otomatis menemukan game RE2, RE3, RE7 beserta DLC-nya
+- Pilih salin ke penyimpanan internal, atau skip salin dan main dari penyimpanan eksternal
+- DLC yang terpisah otomatis ditaruh di folder game yang benar tanpa menimpa file asli

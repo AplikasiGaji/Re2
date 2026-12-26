@@ -182,4 +182,14 @@
     <string name="hub_save_folder">Save folder</string>
     <string name="deadzone_left">Left stick dead zone: %1$d%%</string>
     <string name="deadzone_right">Right stick dead zone: %1$d%%</string>
+    <string name="ext_add">Add game from USB / HDD / SSD / SD card</string>
+    <string name="ext_add_desc">Scans external storage for games and DLC</string>
+    <string name="ext_access_desc">All files access is needed to read external storage.</string>
+    <string name="ext_none">No external storage found. Connect the drive and make sure Android shows it in the file manager.</string>
+    <string name="ext_note">Keep the drive connected while playing if the game stays on it.</string>
+    <string name="ext_copy">Copy to internal storage</string>
+    <string name="ext_copy_desc">The original stays on the drive</string>
+    <string name="ext_keep">Skip copy, play from external storage</string>
+    <string name="ext_keep_desc">Needs an extracted game folder (not ZIP/RAR)</string>
+    <string name="ext_must_copy">Copy this one to internal storage instead</string>
 </resources>
