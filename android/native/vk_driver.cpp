@@ -31,6 +31,8 @@ static char g_vk_summary[256] = "Vulkan driver: System (default)";
 static char g_vk_gpu[128] = "unknown";
 
 extern "C" const char* re2GetVulkanDriverSummary(void) { return g_vk_summary; }
+/* for vkd3d-proton (runtime/src/d3d12.c): the custom/Turnip loader entry point, NULL on the system driver */
+extern "C" void* re2GetCustomVulkanGipa(void);
 extern "C" const char* re2GetDetectedGpu(void) { return g_vk_gpu; }
 
 /* ---- Frame generation: add the win-fg layer to the instance DXVK creates ---- */
@@ -273,4 +275,8 @@ static void loadDriver(const char* tempDir) {
 extern "C" void re2LoadCustomVulkanDriver(const char* tempDir) {
     loadDriver(tempDir);
     installFrameGen();
+}
+
+extern "C" void* re2GetCustomVulkanGipa(void) {
+    return g_nextGipa == vkGetInstanceProcAddr ? nullptr : reinterpret_cast<void*>(g_nextGipa);
 }

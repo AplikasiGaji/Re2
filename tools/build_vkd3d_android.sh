@@ -18,6 +18,24 @@ if ! git -C "$SRC" apply --reverse --check "$ROOT/gfx/vkd3d/android.patch" 2>/de
   git -C "$SRC" apply "$ROOT/gfx/vkd3d/android.patch"
 fi
 
+# let the app hand vkd3d-proton the vkGetInstanceProcAddr of a custom Vulkan driver
+python3 - "$SRC/libs/d3d12core/main.c" <<'PY'
+import re, sys
+p = sys.argv[1]
+s = open(p).read()
+if "HP_VKD3D_GIPA" not in s:
+    hook = ('\n        { const char *hp = getenv("HP_VKD3D_GIPA");\n'
+            '          if (hp) vulkan_vkGetInstanceProcAddr = (PFN_vkGetInstanceProcAddr)(uintptr_t)strtoull(hp, NULL, 16); }')
+    s, n = re.subn(r'vulkan_vkGetInstanceProcAddr\s*=[^;]*dlsym\(vulkan_module,\s*"vkGetInstanceProcAddr"\);',
+                   lambda m: m.group(0) + hook, s)
+    if n:
+        s = s.replace('#include "vkd3d_sonames.h"', '#include <stdint.h>\n#include <stdlib.h>\n#include "vkd3d_sonames.h"', 1)
+        open(p, "w").write(s)
+        print("HP_VKD3D_GIPA hook added")
+    else:
+        print("::warning::vkd3d: custom driver hook not applied (source differs)")
+PY
+
 mkdir -p "$ROOT/build" "$OUT"
 if [ -z "$CROSS_FILE" ]; then
   BIN="${ANDROID_NDK_HOME:?set ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin"

@@ -10,6 +10,8 @@
 #include "w64.h"
 #include <dlfcn.h>
 #include <pthread.h>
+#include <string.h>
+#include <unistd.h>
 
 #define UNSUPPORTED 0x887A0004u   /* DXGI_ERROR_UNSUPPORTED */
 
@@ -24,13 +26,42 @@ typedef int32_t (*deser_fn)(const void *, size_t, const void *, void **);
 static struct { create_fn create; ser_fn ser; serv_fn serv; deser_fn deser, deserv; } vk;
 static pthread_once_t g_once = PTHREAD_ONCE_INIT;
 
+void *re2GetCustomVulkanGipa(void) __attribute__((weak));   /* android/native/vk_driver.cpp */
+
+/* vkd3d's own messages say why a call failed: copy the end of its log into ours */
+static void dump_vkd3d_log(void)
+{
+    static int done;
+    if (done++) return;
+    char path[1200], line[512];
+    snprintf(path, sizeof path, "%s/vkd3d.log", w64_userdir);
+    FILE *f = fopen(path, "r");
+    if (!f) { w64_log("[vkd3d] no log file"); return; }
+    if (!fseek(f, 0, SEEK_END) && ftell(f) > 6000) { fseek(f, -6000, SEEK_END); if (!fgets(line, sizeof line, f)) {} }
+    else rewind(f);
+    int n = 0;
+    while (fgets(line, sizeof line, f)) { line[strcspn(line, "\r\n")] = 0; w64_log("[vkd3d] %s", line); n++; }
+    if (!n) w64_log("[vkd3d] log is empty");
+    fclose(f);
+}
+
 static void load(void)
 {
     const char *dir = getenv("W64_VKD3D_DIR");
     if (!dir || !*dir) { w64_log("[d3d12] no vkd3d-proton .so (APK assets or import)"); return; }
     char path[1200], logp[1200];
     snprintf(logp, sizeof logp, "%s/vkd3d.log", w64_userdir);
+    unlink(logp);
     setenv("VKD3D_LOG_FILE", logp, 0);
+    setenv("VKD3D_DEBUG", "warn", 0);
+    /* use the driver chosen in the launcher (needs the hook added by tools/build_vkd3d_android.sh) */
+    void *gipa = re2GetCustomVulkanGipa ? re2GetCustomVulkanGipa() : NULL;
+    if (gipa) {
+        char hex[32];
+        snprintf(hex, sizeof hex, "%llx", (unsigned long long)(uintptr_t)gipa);
+        setenv("HP_VKD3D_GIPA", hex, 1);
+    }
+    w64_log("[d3d12] Vulkan for vkd3d: %s", gipa ? "custom driver" : "system driver");
     /* core first: d3d12.so later opens it by name and gets this copy */
     snprintf(path, sizeof path, "%s/libvkd3d-proton-d3d12core.so", dir);
     if (!dlopen(path, RTLD_NOW | RTLD_GLOBAL)) { w64_log("[d3d12] dlopen core: %s", dlerror()); return; }
@@ -55,6 +86,7 @@ static void CreateDevice_(CPU *c)
     /* the game's adapter belongs to DXVK 1.9 (D3D11), which vkd3d cannot use: let vkd3d pick the GPU */
     int32_t hr = vk.create(NULL, AU(1), AP(2), (void **)AP(3));
     w64_log("[d3d12] D3D12CreateDevice(adapter %p ignored, feature level %#x) -> %#x", AP(0), AU(1), (unsigned)hr);
+    if (hr < 0) dump_vkd3d_log();
     RET((uint32_t)hr);
 }
 static void Serialize_(CPU *c)
