@@ -210,7 +210,7 @@ int w64_jit_setup(const char *userdir)
     if (g_nmods <= 0) return -1;
     char cdir[1200];
 #ifdef W64_GAME_RE4
-    const char *cname = "jit_cache_p1";    /* code is patched at load: do not reuse older translations */
+    const char *cname = "jit_cache_p2";    /* code is patched at load: do not reuse older translations */
 #else
     const char *cname = "jit_cache";
 #endif
