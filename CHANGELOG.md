@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (RE4 movie reader)
+
+- Media Foundation shim: asynchronous source readers now get `OnReadSample` / `OnFlush`; reads are logged. Aimed at the RE4 black screen (not yet verified on a device).
+
 ## 0.3.18
 
 - RE4 test: add `strtoull`; log the WinRT class requested before the start-up crash.
