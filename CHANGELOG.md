@@ -3,6 +3,9 @@
 ## Unreleased (RE4 movie reader)
 
 - Media Foundation shim: asynchronous source readers now get `OnReadSample` / `OnFlush`; reads are logged. Aimed at the RE4 black screen (not yet verified on a device).
+- RE4 crash after the intro movie (suspected): the shim's black frame now has room for a 4K copy.
+- A crash in compiled code logs the ARM64 registers and instructions and the start of the x86 function.
+- RE4 notes no longer say Direct3D 12 is missing.
 
 ## 0.3.18
 

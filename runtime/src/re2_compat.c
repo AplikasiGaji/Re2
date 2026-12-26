@@ -501,12 +501,26 @@ static uint64_t g_mf_vt_attr[40];
 static uint64_t g_mf_vt_bs[20];
 static uint64_t g_mf_vt_sr[16];
 static uint64_t g_mf_vt_dxgi[12];
-static uint64_t g_mf_vt_sample[46];
+static uint64_t g_mf_vt_sample[47]; /* IMFSample: 33 IMFAttributes + 14 methods */
 static uint64_t g_mf_vt_buf[10];
 static pthread_once_t g_mf_once = PTHREAD_ONCE_INIT;
-static uint8_t g_mf_black_nv12[640 * 360 * 3 / 2];
-static uint8_t g_mf_silent_pcm[6400]; /* ~33.3 ms @ 48 kHz 16-bit stereo */
-static int g_mf_bufs_ready;
+/* The shim reports 640x360, but a game that sized its copy from the movie file reads far past that.
+ * Keep room for a 4K NV12 frame behind the pointer so such a copy stays inside our memory. */
+#define MF_NV12_LEN   (640 * 360 * 3 / 2)
+#define MF_NV12_ALLOC (3840 * 2176 * 3 / 2)
+static uint8_t *g_mf_black_nv12;
+#define MF_PCM_LEN    6400                /* ~33.3 ms @ 48 kHz 16-bit stereo */
+static uint8_t g_mf_silent_pcm[65536];
+static pthread_once_t g_mf_bufs_once = PTHREAD_ONCE_INIT;
+
+static void mf_init_bufs(void)
+{
+    g_mf_black_nv12 = malloc(MF_NV12_ALLOC);
+    if (!g_mf_black_nv12) { w64_log("[mf] no memory for the black frame"); return; }
+    memset(g_mf_black_nv12, 16, 640 * 360);                              /* black Y plane */
+    memset(g_mf_black_nv12 + 640 * 360, 128, MF_NV12_ALLOC - 640 * 360); /* neutral UV and slack */
+    w64_log("[mf] black frame %p, %d bytes (reported %d)", (void *)g_mf_black_nv12, MF_NV12_ALLOC, MF_NV12_LEN);
+}
 
 static mf_attr_kv_t *mf_find_kv(mf_obj_t *o, const mf_guid_t *k, int create)
 {
@@ -786,12 +800,7 @@ static void mf_buf_GetLen_(CPU *c)
 
 static mf_obj_t *mf_new_sample(int is_audio, uint64_t ts)
 {
-    if (!g_mf_bufs_ready) {
-        memset(g_mf_black_nv12, 16, 640 * 360);                   /* black Y plane */
-        memset(g_mf_black_nv12 + 640 * 360, 128, 640 * 180);      /* neutral UV plane */
-        memset(g_mf_silent_pcm, 0, sizeof g_mf_silent_pcm);
-        g_mf_bufs_ready = 1;
-    }
+    pthread_once(&g_mf_bufs_once, mf_init_bufs);
     mf_obj_t *s = mf_new_obj(4, g_mf_vt_sample);
     s->is_audio = is_audio;
     s->sample_ts = ts;
@@ -812,7 +821,7 @@ static void mf_sample_GetBufByIdx_(CPU *c)
     mf_obj_t *b = mf_new_obj(5, g_mf_vt_buf);
     b->is_audio = s->is_audio;
     b->buf_data = s->is_audio ? g_mf_silent_pcm : g_mf_black_nv12;
-    b->buf_len  = s->is_audio ? (uint32_t)sizeof(g_mf_silent_pcm) : (uint32_t)sizeof(g_mf_black_nv12);
+    b->buf_len  = s->is_audio ? MF_PCM_LEN : MF_NV12_LEN;
     wr64(A(2), (uint64_t)(uintptr_t)b);
     RET(0);
 }
@@ -823,7 +832,7 @@ static void mf_sample_ConvertToContiguous_(CPU *c)
     mf_obj_t *b = mf_new_obj(5, g_mf_vt_buf);
     b->is_audio = s->is_audio;
     b->buf_data = s->is_audio ? g_mf_silent_pcm : g_mf_black_nv12;
-    b->buf_len  = s->is_audio ? (uint32_t)sizeof(g_mf_silent_pcm) : (uint32_t)sizeof(g_mf_black_nv12);
+    b->buf_len  = s->is_audio ? MF_PCM_LEN : MF_NV12_LEN;
     wr64(A(1), (uint64_t)(uintptr_t)b);
     RET(0);
 }
@@ -954,7 +963,7 @@ static void mf_init_vtables(void)
     g_mf_vt_dxgi[6] = w64_hostfn("IMFDXGIDeviceManager::OpenDeviceHandle", mf_dxgi_OpenHandle_);
 
     for (int i = 0; i < 33; i++) g_mf_vt_sample[i] = g_mf_vt_attr[i];
-    for (int i = 33; i < 46; i++) g_mf_vt_sample[i] = w64_hostfn("IMFSample::stub", mf_ok_);
+    for (int i = 33; i < 47; i++) g_mf_vt_sample[i] = w64_hostfn("IMFSample::stub", mf_ok_);
     g_mf_vt_sample[35] = w64_hostfn("IMFSample::GetSampleTime", mf_sample_GetTime_);
     g_mf_vt_sample[37] = w64_hostfn("IMFSample::GetSampleDuration", mf_sample_GetDur_);
     g_mf_vt_sample[39] = w64_hostfn("IMFSample::GetBufferCount", mf_sample_GetBufCount_);

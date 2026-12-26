@@ -43,6 +43,32 @@ CPU *w64_cpu(void);
 const char *w64_current_hostfn(void);
 int w64_user32_mode(int i, int *w, int *h);
 
+/* What exactly faulted: the guest registers in the log can be stale inside compiled code, the
+ * ARM64 registers and instructions are not. */
+static void log_fault_detail(const void *uc, const void *hpc, uint64_t gva)
+{
+#if defined(__aarch64__)
+    const mcontext_t *mc = &((const ucontext_t *)uc)->uc_mcontext;
+    for (int i = 0; i < 28; i += 4)
+        w64_log("  x%d %#llx %#llx %#llx %#llx", i, (unsigned long long)mc->regs[i],
+                (unsigned long long)mc->regs[i + 1], (unsigned long long)mc->regs[i + 2],
+                (unsigned long long)mc->regs[i + 3]);
+    if (!gva) return;                       /* only read around the pc when it is compiled code */
+    const uint32_t *p = (const uint32_t *)hpc;
+    w64_log("  arm64[pc-32..pc+12]: %08x %08x %08x %08x %08x %08x %08x %08x [%08x] %08x %08x %08x",
+            p[-8], p[-7], p[-6], p[-5], p[-4], p[-3], p[-2], p[-1], p[0], p[1], p[2], p[3]);
+    const uint8_t *g = (const uint8_t *)(uintptr_t)gva;
+    for (int off = 0; off < 256; off += 32) {
+        char hex[100];
+        int n = 0;
+        for (int i = 0; i < 32; i++) n += snprintf(hex + n, sizeof hex - (size_t)n, "%02x", g[off + i]);
+        w64_log("  x86[%#llx] %s", (unsigned long long)(gva + (unsigned)off), hex);
+    }
+#else
+    (void)uc; (void)hpc; (void)gva;
+#endif
+}
+
 static void on_fault(int sig, siginfo_t *si, void *uc)
 {
     void *hpc = NULL;
@@ -81,6 +107,7 @@ static void on_fault(int sig, siginfo_t *si, void *uc)
     { void w64_jit_sync_fault(CPU *c); if (w64_teb) w64_jit_sync_fault(w64_cpu()); }
 #endif
     if (w64_teb) w64_backtrace(w64_cpu());
+    if (uc) log_fault_detail(uc, hpc, gva);
     fflush(stderr);
     _exit(128 + sig);
 }

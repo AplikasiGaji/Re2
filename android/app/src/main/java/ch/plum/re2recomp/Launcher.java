@@ -1006,7 +1006,7 @@ public class Launcher extends Activity {
         SharedPreferences p = gp();
         if (selected(this).equals("re4")) {
             new android.app.AlertDialog.Builder(this).setTitle("Resident Evil 4 (uji coba)")
-                    .setMessage("RE4 memakai DirectX 12 yang belum tersambung, jadi kemungkinan besar game langsung keluar. "
+                    .setMessage("DirectX 12 sudah tersambung (vkd3d-proton), tetapi RE4 masih uji coba dan bisa force close. "
                             + "Setelah mencoba, ekspor log dan kirim ke pengembang.")
                     .setPositiveButton("Coba jalankan", (d, w) -> launchGame(p))
                     .setNegativeButton("Batal", null).show();
